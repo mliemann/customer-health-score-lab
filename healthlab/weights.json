@@ -1,0 +1,14 @@
+{
+  "name": "default",
+  "description": "Behavior-led weights: usage, adoption and sponsor engagement count most; survey score counts little.",
+  "weights": {
+    "usage_trend": 25,
+    "seat_utilization": 20,
+    "tickets_per_month": 5,
+    "high_sev_share": 10,
+    "survey_score": 5,
+    "onboarding_completion": 15,
+    "exec_sponsor": 20
+  },
+  "bands": { "green_min": 70, "yellow_min": 50 }
+}
