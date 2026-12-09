@@ -33,3 +33,34 @@ def test_csv_round_trip(tmp_path):
     path = write_csv(accounts, tmp_path / "sub" / "accounts.csv")
     assert path.read_text(encoding="utf-8").splitlines()[0] == ",".join(FIELDS)
     assert read_csv(path) == accounts
+
+
+def test_signals_are_coherent_like_a_real_book():
+    from statistics import mean
+
+    accounts = generate_accounts()
+    churned = [a for a in accounts if not a.renewed]
+    renewed = [a for a in accounts if a.renewed]
+    for a in accounts:
+        tickets_90d = a.tickets_per_month * 3
+        if tickets_90d == 0:
+            assert a.high_sev_share == 0
+        else:  # a whole number of high-severity tickets
+            count = a.high_sev_share * tickets_90d
+            assert abs(count - round(count)) < 0.01
+    # every signal points the believable way on average
+    assert mean(a.usage_trend for a in churned) < mean(a.usage_trend for a in renewed)
+    assert mean(a.seat_utilization for a in churned) < mean(a.seat_utilization for a in renewed)
+    assert mean(a.tickets_per_month for a in churned) > mean(a.tickets_per_month for a in renewed)
+    assert mean(a.high_sev_share for a in churned) > mean(a.high_sev_share for a in renewed)
+    assert mean(a.survey_score for a in churned) < mean(a.survey_score for a in renewed)
+    assert mean(a.onboarding_completion for a in churned) < mean(
+        a.onboarding_completion for a in renewed
+    )
+    assert mean(a.exec_sponsor for a in churned) < mean(a.exec_sponsor for a in renewed)
+
+    def churn(seg):
+        members = [a for a in accounts if a.segment == seg]
+        return mean(1 - a.renewed for a in members)
+
+    assert churn("SMB") > churn("Mid-Market") > churn("Enterprise")

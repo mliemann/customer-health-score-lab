@@ -33,7 +33,7 @@ SIGNALS: list[Signal] = [
     Signal("usage_trend", "Product usage trend (90d)", -0.4, 0.4, True),
     Signal("seat_utilization", "Seat utilization", 0.0, 1.0, True),
     Signal("tickets_per_month", "Support ticket volume", 0.0, 10.0, False),
-    Signal("high_sev_share", "High-severity ticket share", 0.0, 0.6, False),
+    Signal("high_sev_share", "High-severity share (90d)", 0.0, 0.6, False),
     Signal("survey_score", "Survey score (0-10)", 0.0, 10.0, True),
     Signal("onboarding_completion", "Onboarding completion", 0.0, 1.0, True),
     Signal("exec_sponsor", "Exec sponsor engaged", 0.0, 1.0, True),

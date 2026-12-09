@@ -31,6 +31,9 @@ NAME_PREFIXES = [
 NAME_SUFFIXES = [
     "mora", "taro", "vex", "dris", "lune", "vani", "zeth", "quor", "bant", "rion", "sela", "dova",
 ]
+# Larger customers are more likely to have an engaged executive sponsor and churn less
+# often; small customers churn more. (sponsor log-odds shift, churn log-odds shift)
+_SEGMENT_BIAS = {"SMB": (-0.4, 0.35), "Mid-Market": (0.2, 0.0), "Enterprise": (0.8, -0.6)}
 _SEGMENTS = [("SMB", 0.5, 5, 40), ("Mid-Market", 0.35, 40, 250), ("Enterprise", 0.15, 250, 2000)]
 
 
@@ -43,7 +46,7 @@ class Account:
     usage_trend: float  # change in weekly active usage over 90 days, -0.5..0.5
     seat_utilization: float  # active seats / purchased seats, 0..1
     tickets_per_month: float  # support tickets per month
-    high_sev_share: float  # share of tickets that were high severity, 0..1
+    high_sev_share: float  # share of the last 90 days' tickets that were high severity
     survey_score: float  # average 0-10 "how likely to recommend" style survey
     onboarding_completion: float  # share of onboarding milestones done, 0..1
     exec_sponsor: int  # 1 if an executive sponsor engaged in the last quarter
@@ -95,11 +98,16 @@ def generate_accounts(n: int = DEFAULT_N, seed: int = DEFAULT_SEED) -> list[Acco
         seat_util = _clamp(_logistic(0.9 - 0.8 * z + rng.gauss(0, 0.7)), 0.0, 1.0)
         tickets = _poisson(rng, math.exp(0.7 + 0.30 * z + rng.gauss(0, 0.3)))
         high_sev = _clamp(_logistic(-1.6 + 0.6 * z + rng.gauss(0, 0.8)), 0.0, 1.0)
-        survey = _clamp(7.2 - 0.35 * z + rng.gauss(0, 1.7), 0.0, 10.0)  # weak signal
+        # Share of the last 90 days' tickets (about 3 months' worth) that were high
+        # severity, as a whole number of tickets, so 1 ticket a month gives 0, 1/3, 2/3 or 1.
+        tickets_90d = tickets * 3
+        high_sev = round(high_sev * tickets_90d) / tickets_90d if tickets_90d else 0.0
+        survey = _clamp(7.2 - 0.55 * z + rng.gauss(0, 1.5), 0.0, 10.0)  # weak signal
         onboarding = _clamp(_logistic(1.3 - 0.6 * z + rng.gauss(0, 0.9)), 0.0, 1.0)
-        exec_sponsor = 1 if rng.random() < _logistic(0.2 - 0.8 * z) else 0
+        sponsor_bias, churn_bias = _SEGMENT_BIAS[seg_name]
+        exec_sponsor = 1 if rng.random() < _logistic(0.2 + sponsor_bias - 0.8 * z) else 0
         days_to_renewal = rng.randint(15, 365)
-        churn_p = _logistic(-2.0 + 1.4 * z + rng.gauss(0, 0.5))
+        churn_p = _logistic(-2.0 + churn_bias + 1.4 * z + rng.gauss(0, 0.5))
         renewed = 0 if rng.random() < churn_p else 1
 
         accounts.append(

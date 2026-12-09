@@ -2,3 +2,7 @@
 # Only add values that are meant to be public. Never add personal terms here.
 https://marlonliemann.com
 marlonliemann.com
+# Release copy and its demo under the owner's account (public by design)
+github.com/mliemann/customer-health-score-lab
+mliemann.github.io/customer-health-score-lab
+github.repository_owner == 'mliemann'
