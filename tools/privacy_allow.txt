@@ -1,0 +1,4 @@
+# Public strings the privacy scan may ignore (exact, case-insensitive).
+# Only add values that are meant to be public. Never add personal terms here.
+https://marlonliemann.com
+marlonliemann.com

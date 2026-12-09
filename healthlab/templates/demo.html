@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Customer Health Score Lab</title>
+<style>
+/* ===== Design tokens (reusable) ==========================================================
+   Matched to the portfolio site's design system ("modern with an Art Deco edge"):
+   same token names and light/dark values. Copy this block into another page to reuse it.
+   `ornament` is decorative only (rules, frames) and never carries text.
+   band-* tokens are additions for this lab's Green/Yellow/Red bands; labels always
+   accompany them, so color never carries meaning alone. */
+:root {
+  --background: #F6F1E7; --surface: #FBF8F1; --text: #141A26; --text-secondary: #4A4F5C;
+  --accent: #7A5C14; --accent-2: #1F6F5C; --on-accent: #F6F1E7; --ornament: #C9A24A;
+  --separator: #8A7440;
+  --band-green: #1F6F5C; --band-yellow: #B8892A; --band-red: #A8402E;
+  --font-display: "Josefin Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --page: 80rem; --gutter: clamp(1rem, 4vw, 2.5rem);
+  --glass: color-mix(in srgb, var(--surface) 74%, transparent);
+  --hairline: var(--ornament);
+  --s: 14px; --h: 7px; --w: 1px; /* stepped corner, one step, hairline */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #0E1726; --surface: #16213A; --text: #F3EDE0; --text-secondary: #C9C2B3;
+    --accent: #E0C27A; --accent-2: #4FA88C; --on-accent: #0E1726; --ornament: #D4B060;
+    --separator: #8C7A52;
+    --band-green: #4FA88C; --band-yellow: #E3B341; --band-red: #E07A63;
+  }
+}
+:root[data-theme="dark"] {
+  --background: #0E1726; --surface: #16213A; --text: #F3EDE0; --text-secondary: #C9C2B3;
+  --accent: #E0C27A; --accent-2: #4FA88C; --on-accent: #0E1726; --ornament: #D4B060;
+  --separator: #8C7A52;
+  --band-green: #4FA88C; --band-yellow: #E3B341; --band-red: #E07A63;
+}
+/* ===== End design tokens ================================================================= */
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--background); color: var(--text);
+       font-family: var(--font-body); font-size: 1rem; line-height: 1.55; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.15; margin: 0 0 0.5em; }
+h1 { font-size: clamp(1.8rem, 1.3rem + 2vw, 2.6rem); letter-spacing: 0.01em; }
+a { color: var(--accent); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }
+.wrap { max-width: var(--page); margin: 0 auto; padding: 0 var(--gutter); }
+header.wrap { padding-top: 1.5rem; }
+.topline { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.kicker { margin: 0 0 0.35rem; font-family: var(--font-display); font-size: 0.85rem; font-weight: 600;
+          letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-2); }
+.lead { color: var(--text-secondary); max-width: 52rem; margin: 0 0 1rem; }
+.rule { display: block; height: var(--w); background: var(--ornament); margin: 0.75rem 0 1.5rem; }
+main.wrap { display: grid; grid-template-columns: 21rem minmax(0, 1fr); gap: 1.25rem; padding-bottom: 2rem; }
+@media (max-width: 960px) { main.wrap { grid-template-columns: minmax(0, 1fr); } }
+.stack { display: grid; gap: 1.25rem; align-content: start; min-width: 0; }
+.cols { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+.section-title { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+.section-title h2 { margin: 0; text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.95rem; }
+.section-title .numeral { display: inline-grid; place-items: center; min-width: 2rem; height: 2rem; padding: 0 0.3rem;
+  border: 1px solid var(--ornament); font-family: var(--font-display); font-weight: 600; font-size: 0.85rem;
+  letter-spacing: 0.08em; color: var(--accent); }
+.section-title .rule { flex: 1; margin: 0; min-width: 1rem; }
+
+/* Frosted-glass frame with stepped corners and a gold hairline (same construction as the site). */
+.frame {
+  --outer: var(--s) 0, calc(100% - var(--s)) 0, calc(100% - var(--s)) var(--h), calc(100% - var(--h)) var(--h),
+    calc(100% - var(--h)) var(--s), 100% var(--s), 100% calc(100% - var(--s)), calc(100% - var(--h)) calc(100% - var(--s)),
+    calc(100% - var(--h)) calc(100% - var(--h)), calc(100% - var(--s)) calc(100% - var(--h)), calc(100% - var(--s)) 100%,
+    var(--s) 100%, var(--s) calc(100% - var(--h)), var(--h) calc(100% - var(--h)), var(--h) calc(100% - var(--s)),
+    0 calc(100% - var(--s)), 0 var(--s), var(--h) var(--s), var(--h) var(--h), var(--s) var(--h);
+  --inner: calc(var(--s) + var(--w)) var(--w), calc(100% - var(--s) - var(--w)) var(--w),
+    calc(100% - var(--s) - var(--w)) calc(var(--h) + var(--w)), calc(100% - var(--h) - var(--w)) calc(var(--h) + var(--w)),
+    calc(100% - var(--h) - var(--w)) calc(var(--s) + var(--w)), calc(100% - var(--w)) calc(var(--s) + var(--w)),
+    calc(100% - var(--w)) calc(100% - var(--s) - var(--w)), calc(100% - var(--h) - var(--w)) calc(100% - var(--s) - var(--w)),
+    calc(100% - var(--h) - var(--w)) calc(100% - var(--h) - var(--w)), calc(100% - var(--s) - var(--w)) calc(100% - var(--h) - var(--w)),
+    calc(100% - var(--s) - var(--w)) calc(100% - var(--w)), calc(var(--s) + var(--w)) calc(100% - var(--w)),
+    calc(var(--s) + var(--w)) calc(100% - var(--h) - var(--w)), calc(var(--h) + var(--w)) calc(100% - var(--h) - var(--w)),
+    calc(var(--h) + var(--w)) calc(100% - var(--s) - var(--w)), var(--w) calc(100% - var(--s) - var(--w)),
+    var(--w) calc(var(--s) + var(--w)), calc(var(--h) + var(--w)) calc(var(--s) + var(--w)),
+    calc(var(--h) + var(--w)) calc(var(--h) + var(--w)), calc(var(--s) + var(--w)) calc(var(--h) + var(--w));
+  position: relative; min-width: 0; padding: 1.25rem 1.35rem 1.1rem; background: var(--glass);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  clip-path: polygon(var(--outer));
+}
+.frame::before { content: ""; position: absolute; inset: 0; background: var(--hairline); pointer-events: none;
+  clip-path: polygon(evenodd, var(--outer), var(--s) 0, var(--inner), calc(var(--s) + var(--w)) var(--w)); }
+
+.ctrl { margin-bottom: 0.8rem; }
+.ctrl label { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.9rem; color: var(--text-secondary); }
+.ctrl output { color: var(--text); font-family: var(--font-display); font-weight: 600; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.pills { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.pill { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0.4rem 0.85rem;
+  border: 1px solid var(--separator); background: var(--surface); color: var(--text); font-family: var(--font-display);
+  font-weight: 600; font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+.pill:hover { border-color: var(--accent); color: var(--accent); }
+.pill[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.theme-toggle { min-height: 40px; padding: 0.4rem 0.85rem; border: 1px solid var(--separator); background: transparent;
+  color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 0.8rem; letter-spacing: 0.1em;
+  text-transform: uppercase; cursor: pointer; }
+.theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.hr { border: 0; border-top: var(--w) solid var(--ornament); margin: 1rem 0; }
+
+.tiles { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.stat-k { margin: 0 0 0.2rem; font-family: var(--font-display); font-size: 0.8rem; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-secondary); }
+.stat-v { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(1.8rem, 1.5rem + 1vw, 2.4rem);
+  line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.stat-d { margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--text-secondary); }
+
+.bars { display: grid; gap: 0.6rem; margin: 0; padding: 0.85rem 1rem; list-style: none;
+  border: 1px solid var(--separator); background: var(--background); }
+.bar-row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 7.5rem; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
+.bar-track { height: 12px; background: var(--surface); border: 1px solid var(--separator); }
+.bar { height: 100%; min-width: 2px; }
+.num { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.04em; color: var(--text-secondary);
+  text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.swatch { display: inline-block; width: 0.7rem; height: 0.7rem; transform: rotate(45deg); margin-right: 0.5rem; vertical-align: 0.05em; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { text-align: left; padding: 0.4rem 0.45rem; border-bottom: 1px solid color-mix(in srgb, var(--separator) 45%, transparent); }
+th { font-family: var(--font-display); font-weight: 600; font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-secondary); }
+td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+td:nth-child(n+2) { white-space: nowrap; }
+tbody tr { cursor: pointer; }
+tbody tr:hover, tbody tr.sel { background: color-mix(in srgb, var(--accent-2) 12%, transparent); }
+.explain .row { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) 6rem; gap: 0.6rem; align-items: center; font-size: 0.88rem; margin: 0.35rem 0; }
+.explain .track { height: 10px; background: var(--background); border: 1px solid var(--separator); }
+.explain .fill { height: 100%; background: var(--accent-2); }
+.note { font-size: 0.82rem; color: var(--text-secondary); margin: 0.75rem 0 0; }
+footer.wrap { padding-bottom: 2rem; color: var(--text-secondary); font-size: 0.9rem; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--separator);
+  padding: 0.35rem 0.55rem; font-size: 0.8rem; display: none; z-index: 10; }
+@media (prefers-reduced-motion: no-preference) {
+  .rule { animation: draw 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both; transform-origin: center; }
+  @keyframes draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+}
+@media (prefers-reduced-transparency: reduce) { .frame { background: var(--surface); backdrop-filter: none; } }
+@media (prefers-contrast: more) {
+  :root { --hairline: var(--text); --w: 2px; }
+  .frame { background: var(--surface); backdrop-filter: none; }
+  .lead, .note, .stat-k, .stat-d, .num { color: var(--text); }
+}
+@media (forced-colors: active) { .frame::before { display: none; } .frame { border: 1px solid CanvasText; } }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="topline">
+    <p class="kicker">Governed analytics &middot; synthetic data</p>
+    <button type="button" class="theme-toggle" id="theme-toggle">Dark mode</button>
+  </div>
+  <h1>Customer Health Score Lab</h1>
+  <p class="lead">Adjust the weights, then check the backtest: does the score actually rank the accounts that
+    churned below the ones that renewed? All <span id="n-accounts"></span> accounts are synthetic
+    (generator seed <span id="seed"></span>). Nothing here is real customer data.</p>
+  <span class="rule" aria-hidden="true"></span>
+</header>
+<main class="wrap">
+  <section class="frame" aria-labelledby="w-h">
+    <div class="section-title"><span class="numeral" aria-hidden="true">I</span><h2 id="w-h">Weights</h2><span class="rule" aria-hidden="true"></span></div>
+    <div class="pills" role="group" aria-label="Weight presets">
+      <button type="button" class="pill" data-preset="default">Default</button>
+      <button type="button" class="pill" data-preset="naive">Naive</button>
+      <button type="button" class="pill" data-preset="equal">Equal</button>
+    </div>
+    <div id="sliders"></div>
+    <hr class="hr">
+    <div class="ctrl"><label for="green_min">Green at or above <output id="o-green_min"></output></label>
+      <input id="green_min" type="range" min="1" max="100" step="1"></div>
+    <div class="ctrl"><label for="yellow_min">Yellow at or above <output id="o-yellow_min"></output></label>
+      <input id="yellow_min" type="range" min="0" max="99" step="1"></div>
+    <p class="note">Weights are relative: each signal's share of 100 points is its weight divided by the
+      sum. Thresholds are a human decision: review them against the band churn rates before use.</p>
+  </section>
+  <div class="stack">
+    <section class="tiles" aria-label="Backtest headline metrics">
+      <div class="frame"><p class="stat-k">AUC</p><p class="stat-v" id="t-auc"></p><p class="stat-d" id="d-auc"></p></div>
+      <div class="frame"><p class="stat-k">Churned, lowest 50</p><p class="stat-v" id="t-prec"></p><p class="stat-d" id="d-prec"></p></div>
+      <div class="frame"><p class="stat-k">Lift, lowest 50</p><p class="stat-v" id="t-lift"></p><p class="stat-d" id="d-lift"></p></div>
+      <div class="frame"><p class="stat-k">Red-band churn</p><p class="stat-v" id="t-red"></p><p class="stat-d" id="d-red"></p></div>
+    </section>
+    <div class="cols">
+      <section class="frame" aria-labelledby="b-h">
+        <div class="section-title"><span class="numeral" aria-hidden="true">II</span><h2 id="b-h">Churn by band</h2><span class="rule" aria-hidden="true"></span></div>
+        <div class="bars" id="bands"></div>
+        <p class="note" id="base-note"></p>
+      </section>
+      <section class="frame" aria-labelledby="c-h">
+        <div class="section-title"><span class="numeral" aria-hidden="true">III</span><h2 id="c-h">Calibration</h2><span class="rule" aria-hidden="true"></span></div>
+        <div class="bars" id="calib"></div>
+        <p class="note">Churn rate by score decile, lowest scores first. A trustworthy score shows churn falling as scores rise.</p>
+      </section>
+    </div>
+    <div class="cols">
+      <section class="frame" aria-labelledby="r-h">
+        <div class="section-title"><span class="numeral" aria-hidden="true">IV</span><h2 id="r-h">Lowest 12 scores</h2><span class="rule" aria-hidden="true"></span></div>
+        <table><thead><tr><th>Account</th><th>Segment</th><th class="r">Score</th><th>Band</th><th>Outcome</th></tr></thead>
+          <tbody id="risk"></tbody></table>
+        <p class="note">Select a row to see why it scored that way.</p>
+      </section>
+      <section class="frame explain" aria-labelledby="e-h">
+        <div class="section-title"><span class="numeral" aria-hidden="true">V</span><h2 id="e-h">Why this score</h2><span class="rule" aria-hidden="true"></span></div>
+        <div id="explain"></div>
+      </section>
+    </div>
+  </div>
+</main>
+<footer class="wrap">A method demo: explicit weights, explainable contributions, backtest before trust, human review of
+  thresholds. <a href="https://marlonliemann.com">marlonliemann.com</a></footer>
+<div id="tip" role="tooltip"></div>
+<script id="lab-data" type="application/json">/*__LAB_DATA__*/</script>
+<script>
+"use strict";
+// --- core:start (pure scoring + backtest; also run by tests/test_demo.py under Node)
+const LAB = globalThis.__LAB__ || JSON.parse(document.getElementById("lab-data").textContent);
+const SIG = LAB.signals;
+const ACCOUNTS = LAB.accounts.map(r => {
+  const o = { id: r[0], name: r[1], segment: r[2], renewed: r[r.length - 1] };
+  SIG.forEach((s, i) => { o[s.key] = r[3 + i]; });
+  return o;
+});
+const state = { weights: {}, green_min: 70, yellow_min: 50, preset: "default" };
+const pct = x => (100 * x).toFixed(1) + "%";
+
+function normalize(s, v) {
+  let x = (v - s.lo) / (s.hi - s.lo);
+  x = Math.max(0, Math.min(1, x));
+  return s.higher_is_better ? x : 1 - x;
+}
+function scoreAll() {
+  const total = SIG.reduce((a, s) => a + state.weights[s.key], 0) || 1;
+  return ACCOUNTS.map(a => {
+    const contrib = {}, maxp = {};
+    let score = 0;
+    SIG.forEach(s => {
+      const share = state.weights[s.key] / total;
+      maxp[s.key] = 100 * share;
+      contrib[s.key] = 100 * share * normalize(s, a[s.key]);
+      score += contrib[s.key];
+    });
+    const band = score >= state.green_min ? "Green" : score >= state.yellow_min ? "Yellow" : "Red";
+    return { a, score, band, contrib, maxp };
+  });
+}
+// Same rank-sum AUC as healthlab/backtest.py: churners should score LOWER.
+function auc(scored) {
+  const items = scored.map(s => ({ risk: -s.score, pos: 1 - s.a.renewed })).sort((x, y) => x.risk - y.risk);
+  const ranks = new Array(items.length);
+  for (let i = 0; i < items.length;) {
+    let j = i;
+    while (j + 1 < items.length && items[j + 1].risk === items[i].risk) j++;
+    for (let k = i; k <= j; k++) ranks[k] = (i + j) / 2 + 1;
+    i = j + 1;
+  }
+  let nPos = 0, rankSum = 0;
+  items.forEach((it, i) => { if (it.pos) { nPos++; rankSum += ranks[i]; } });
+  const nNeg = items.length - nPos;
+  return (rankSum - nPos * (nPos + 1) / 2) / (nPos * nNeg);
+}
+function backtest(scored) {
+  const n = scored.length, topN = Math.min(50, n);
+  const base = scored.filter(s => !s.a.renewed).length / n;
+  const ordered = scored.slice().sort((x, y) => x.score - y.score || (x.a.id < y.a.id ? -1 : 1));
+  const prec = ordered.slice(0, topN).filter(s => !s.a.renewed).length / topN;
+  const bands = ["Green", "Yellow", "Red"].map(b => {
+    const m = scored.filter(s => s.band === b);
+    return { band: b, n: m.length, churned: m.filter(s => !s.a.renewed).length };
+  });
+  const calib = [];
+  for (let b = 0; b < 10; b++) {
+    const chunk = ordered.slice(Math.floor(b * n / 10), Math.floor((b + 1) * n / 10));
+    if (!chunk.length) continue;
+    calib.push({ lo: chunk[0].score, hi: chunk[chunk.length - 1].score, n: chunk.length,
+                 rate: chunk.filter(s => !s.a.renewed).length / chunk.length });
+  }
+  return { base, auc: auc(scored), prec, lift: base ? prec / base : 0, bands, calib, ordered };
+}
+// --- core:end
+
+const BAND_COLOR = { Green: "var(--band-green)", Yellow: "var(--band-yellow)", Red: "var(--band-red)" };
+const tip = document.getElementById("tip");
+function hoverTip(el, text) {
+  el.addEventListener("mousemove", e => { tip.textContent = text; tip.style.display = "block";
+    tip.style.left = (e.clientX + 12) + "px"; tip.style.top = (e.clientY + 12) + "px"; });
+  el.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+}
+function swatch(band) { return `<span class="swatch" style="background:${BAND_COLOR[band]}" aria-hidden="true"></span>`; }
+function barRow(label, frac, color, valueText, tipText) {
+  const row = document.createElement("div"); row.className = "bar-row";
+  row.innerHTML = `<span>${label}</span>
+    <div class="bar-track"><div class="bar" style="width:${Math.max(0, Math.min(1, frac)) * 100}%;background:${color}"></div></div>
+    <span class="num">${valueText}</span>`;
+  hoverTip(row, tipText);
+  return row;
+}
+let selectedId = null;
+function refresh() {
+  const scored = scoreAll();
+  const r = backtest(scored);
+  const ref = LAB.reference.default;
+  const delta = (v, refv, digits, asPct) => {
+    if (state.preset === "default") return "default weights";
+    const d = v - refv, sign = d >= 0 ? "+" : "−";
+    return `${sign}${asPct ? (Math.abs(d) * 100).toFixed(1) + " pts" : Math.abs(d).toFixed(digits)} vs default`;
+  };
+  document.getElementById("t-auc").textContent = r.auc.toFixed(3);
+  document.getElementById("d-auc").textContent = delta(r.auc, ref.auc, 3);
+  document.getElementById("t-prec").textContent = pct(r.prec);
+  document.getElementById("d-prec").textContent = delta(r.prec, ref.precision_at_n, 1, true);
+  document.getElementById("t-lift").textContent = r.lift.toFixed(2) + "×";
+  document.getElementById("d-lift").textContent = delta(r.lift, ref.lift_at_n, 2);
+  const red = r.bands[2];
+  document.getElementById("t-red").textContent = red.n ? pct(red.churned / red.n) : "n/a";
+  document.getElementById("d-red").textContent = `${red.n} accounts in Red`;
+  document.body.dataset.auc = r.auc.toFixed(6);
+
+  const maxRate = Math.max(0.5, ...r.bands.map(b => b.n ? b.churned / b.n : 0));
+  const bandsEl = document.getElementById("bands"); bandsEl.replaceChildren();
+  r.bands.forEach(b => {
+    const rate = b.n ? b.churned / b.n : 0;
+    bandsEl.appendChild(barRow(swatch(b.band) + b.band, rate / maxRate, BAND_COLOR[b.band], `${pct(rate)} of ${b.n}`,
+      `${b.band}: ${b.churned} of ${b.n} accounts churned (${pct(rate)})`));
+  });
+  document.getElementById("base-note").textContent =
+    `Base churn rate across all accounts: ${pct(r.base)}. Red should sit well above it, Green well below.`;
+
+  const calEl = document.getElementById("calib"); calEl.replaceChildren();
+  const maxCal = Math.max(0.5, ...r.calib.map(c => c.rate));
+  r.calib.forEach(c => calEl.appendChild(barRow(`${c.lo.toFixed(0)}–${c.hi.toFixed(0)}`, c.rate / maxCal,
+    "var(--accent-2)", pct(c.rate), `Scores ${c.lo.toFixed(1)}–${c.hi.toFixed(1)}: ${pct(c.rate)} churned (${c.n} accounts)`)));
+
+  const riskEl = document.getElementById("risk"); riskEl.replaceChildren();
+  const top = r.ordered.slice(0, 12);
+  if (!selectedId || !top.some(s => s.a.id === selectedId)) selectedId = top[0].a.id;
+  top.forEach(s => {
+    const tr = document.createElement("tr");
+    if (s.a.id === selectedId) tr.className = "sel";
+    tr.tabIndex = 0;
+    tr.innerHTML = `<td>${s.a.name}</td><td>${s.a.segment}</td><td class="r">${s.score.toFixed(1)}</td>
+      <td>${swatch(s.band)}${s.band}</td><td>${s.a.renewed ? "Renewed" : "Churned"}</td>`;
+    const pick = () => { selectedId = s.a.id; refresh(); };
+    tr.addEventListener("click", pick);
+    tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    riskEl.appendChild(tr);
+  });
+  const sel = scored.find(s => s.a.id === selectedId);
+  const ex = document.getElementById("explain");
+  const rows = SIG.slice().sort((x, y) => (sel.contrib[x.key] - sel.maxp[x.key]) - (sel.contrib[y.key] - sel.maxp[y.key]));
+  ex.innerHTML = `<p style="margin:0 0 0.6rem"><strong>${sel.a.name}</strong> · ${sel.a.segment} · score
+    <strong>${sel.score.toFixed(1)}</strong> (${sel.band}) · ${sel.a.renewed ? "renewed" : "churned"}</p>` +
+    rows.map(s => {
+      const got = sel.contrib[s.key], best = sel.maxp[s.key];
+      const fmt = s.key === "exec_sponsor" ? (sel.a[s.key] ? "yes" : "no") : sel.a[s.key];
+      return `<div class="row" title="${s.label}: value ${fmt}, ${got.toFixed(1)} of ${best.toFixed(1)} points">
+        <span>${s.label} <span class="num">(${fmt})</span></span>
+        <div class="track"><div class="fill" style="width:${best ? got / best * 100 : 0}%"></div></div>
+        <span class="num">${got.toFixed(1)} / ${best.toFixed(1)}</span></div>`;
+    }).join("") + `<p class="note">Points earned out of the points each signal can add, biggest gaps first.</p>`;
+}
+
+const slidersEl = document.getElementById("sliders");
+SIG.forEach(s => {
+  const d = document.createElement("div"); d.className = "ctrl";
+  d.innerHTML = `<label for="w-${s.key}">${s.label} <output id="o-w-${s.key}"></output></label>
+    <input id="w-${s.key}" type="range" min="0" max="50" step="1">`;
+  slidersEl.appendChild(d);
+  d.querySelector("input").addEventListener("input", e => {
+    state.weights[s.key] = Number(e.target.value); state.preset = "custom"; sync(); });
+});
+["green_min", "yellow_min"].forEach(k => document.getElementById(k).addEventListener("input", e => {
+  state[k] = Number(e.target.value);
+  if (state.yellow_min >= state.green_min) {
+    if (k === "green_min") state.yellow_min = state.green_min - 1; else state.green_min = state.yellow_min + 1;
+  }
+  state.preset = "custom"; sync();
+}));
+function applyPreset(name) {
+  const p = LAB.presets[name] || LAB.presets.default;
+  state.weights = Object.assign({}, p.weights);
+  state.green_min = p.green_min; state.yellow_min = p.yellow_min; state.preset = name;
+  sync();
+}
+function sync() {
+  SIG.forEach(s => {
+    document.getElementById("w-" + s.key).value = state.weights[s.key];
+    document.getElementById("o-w-" + s.key).textContent = state.weights[s.key];
+  });
+  ["green_min", "yellow_min"].forEach(k => {
+    document.getElementById(k).value = state[k];
+    document.getElementById("o-" + k).textContent = state[k];
+  });
+  document.querySelectorAll("[data-preset]").forEach(b =>
+    b.setAttribute("aria-pressed", String(b.dataset.preset === state.preset)));
+  refresh();
+}
+document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => applyPreset(b.dataset.preset)));
+document.getElementById("n-accounts").textContent = ACCOUNTS.length;
+document.getElementById("seed").textContent = LAB.seed;
+
+// Light/dark: follows the system until the visitor picks one; the choice is remembered (as on the portfolio site).
+// The URL hash can also force it (#theme=dark), which the screenshot script uses.
+(function theme() {
+  const root = document.documentElement, btn = document.getElementById("theme-toggle");
+  let saved = null;
+  try { saved = localStorage.getItem("theme"); } catch (e) { /* storage blocked */ }
+  const forced = /theme=(light|dark)/.exec(location.hash);
+  if (forced) saved = forced[1];
+  if (saved === "light" || saved === "dark") root.setAttribute("data-theme", saved);
+  const current = () => root.getAttribute("data-theme") ||
+    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const label = () => { btn.textContent = current() === "dark" ? "Light mode" : "Dark mode"; };
+  btn.addEventListener("click", () => {
+    const next = current() === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("theme", next); } catch (e) { /* not saved */ }
+    label();
+  });
+  label();
+})();
+const m = /preset=(\w+)/.exec(location.hash);
+applyPreset(m && LAB.presets[m[1]] ? m[1] : "default");
+</script>
+</body>
+</html>

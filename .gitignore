@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+
+# Generated synthetic data and outputs (rebuild with `python -m healthlab generate`)
+data/
+out/
+
+# Local, never committed
+.env
+*.local
+privacy-terms.txt
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

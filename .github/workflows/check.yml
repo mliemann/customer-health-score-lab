@@ -1,0 +1,69 @@
+name: check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # GitHub-hosted Linux and Windows. Planned self-hosted labels for later, once live:
+  # 4070-linux and 4070-windows (use the same fork guard as the macOS job below).
+  hosted:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python: ["3.11", "3.12"]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install pytest ruff
+      - run: python scripts/check.py
+      - run: python tools/privacy_scan.py --history
+
+  # macOS: the self-hosted mini-macos runner while the repo is private (its runner group
+  # serves private repos only), GitHub's hosted macOS runner once the repo is public.
+  # Fork pull requests never run here: what a branch carries runs with the runner's rights.
+  macos:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","macOS","ARM64","mini-macos"]') || 'macos-latest' }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # GitHub's own macOS runners: setup-python as usual.
+      - if: runner.environment == 'github-hosted'
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - if: runner.environment == 'github-hosted'
+        run: python -m pip install pytest ruff
+      # mini-macos: setup-python needs sudo there, so use uv's standalone Pythons (no sudo).
+      - if: runner.environment == 'self-hosted'
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - if: runner.environment == 'self-hosted'
+        run: |
+          uv python install "${{ matrix.python }}" && uv venv --python "${{ matrix.python }}"
+          uv pip install --python .venv pytest ruff
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - run: python --version
+      - run: python scripts/check.py
+      - run: python tools/privacy_scan.py --history

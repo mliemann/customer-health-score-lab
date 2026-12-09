@@ -1,0 +1,14 @@
+{
+  "name": "naive",
+  "description": "Sentiment-led weights: survey score and ticket volume dominate. Shown for comparison.",
+  "weights": {
+    "usage_trend": 10,
+    "seat_utilization": 10,
+    "tickets_per_month": 20,
+    "high_sev_share": 5,
+    "survey_score": 40,
+    "onboarding_completion": 10,
+    "exec_sponsor": 5
+  },
+  "bands": { "green_min": 70, "yellow_min": 50 }
+}

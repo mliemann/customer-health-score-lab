@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Customer Health Score Lab</title>
+<style>
+/* ===== Design tokens (reusable) ==========================================================
+   Matched to the portfolio site's design system ("modern with an Art Deco edge"):
+   same token names and light/dark values. Copy this block into another page to reuse it.
+   `ornament` is decorative only (rules, frames) and never carries text.
+   band-* tokens are additions for this lab's Green/Yellow/Red bands; labels always
+   accompany them, so color never carries meaning alone. */
+:root {
+  --background: #F6F1E7; --surface: #FBF8F1; --text: #141A26; --text-secondary: #4A4F5C;
+  --accent: #7A5C14; --accent-2: #1F6F5C; --on-accent: #F6F1E7; --ornament: #C9A24A;
+  --separator: #8A7440;
+  --band-green: #1F6F5C; --band-yellow: #B8892A; --band-red: #A8402E;
+  --font-display: "Josefin Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-body: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --page: 80rem; --gutter: clamp(1rem, 4vw, 2.5rem);
+  --glass: color-mix(in srgb, var(--surface) 74%, transparent);
+  --hairline: var(--ornament);
+  --s: 14px; --h: 7px; --w: 1px; /* stepped corner, one step, hairline */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --background: #0E1726; --surface: #16213A; --text: #F3EDE0; --text-secondary: #C9C2B3;
+    --accent: #E0C27A; --accent-2: #4FA88C; --on-accent: #0E1726; --ornament: #D4B060;
+    --separator: #8C7A52;
+    --band-green: #4FA88C; --band-yellow: #E3B341; --band-red: #E07A63;
+  }
+}
+:root[data-theme="dark"] {
+  --background: #0E1726; --surface: #16213A; --text: #F3EDE0; --text-secondary: #C9C2B3;
+  --accent: #E0C27A; --accent-2: #4FA88C; --on-accent: #0E1726; --ornament: #D4B060;
+  --separator: #8C7A52;
+  --band-green: #4FA88C; --band-yellow: #E3B341; --band-red: #E07A63;
+}
+/* ===== End design tokens ================================================================= */
+
+*, *::before, *::after { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; background: var(--background); color: var(--text);
+       font-family: var(--font-body); font-size: 1rem; line-height: 1.55; }
+h1, h2, h3 { font-family: var(--font-display); font-weight: 600; line-height: 1.15; margin: 0 0 0.5em; }
+h1 { font-size: clamp(1.8rem, 1.3rem + 2vw, 2.6rem); letter-spacing: 0.01em; }
+a { color: var(--accent); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+a:hover { text-decoration-thickness: 2px; }
+:focus-visible { outline: 3px solid var(--accent-2); outline-offset: 3px; }
+.wrap { max-width: var(--page); margin: 0 auto; padding: 0 var(--gutter); }
+header.wrap { padding-top: 1.5rem; }
+.topline { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.kicker { margin: 0 0 0.35rem; font-family: var(--font-display); font-size: 0.85rem; font-weight: 600;
+          letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-2); }
+.lead { color: var(--text-secondary); max-width: 52rem; margin: 0 0 1rem; }
+.rule { display: block; height: var(--w); background: var(--ornament); margin: 0.75rem 0 1.5rem; }
+main.wrap { display: grid; grid-template-columns: 21rem minmax(0, 1fr); gap: 1.25rem; padding-bottom: 2rem; }
+@media (max-width: 960px) { main.wrap { grid-template-columns: minmax(0, 1fr); } }
+.stack { display: grid; gap: 1.25rem; align-content: start; min-width: 0; }
+.cols { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 24rem), 1fr)); }
+.section-title { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem; }
+.section-title h2 { margin: 0; text-transform: uppercase; letter-spacing: 0.14em; font-size: 0.95rem; }
+.section-title .numeral { display: inline-grid; place-items: center; min-width: 2rem; height: 2rem; padding: 0 0.3rem;
+  border: 1px solid var(--ornament); font-family: var(--font-display); font-weight: 600; font-size: 0.85rem;
+  letter-spacing: 0.08em; color: var(--accent); }
+.section-title .rule { flex: 1; margin: 0; min-width: 1rem; }
+
+/* Frosted-glass frame with stepped corners and a gold hairline (same construction as the site). */
+.frame {
+  --outer: var(--s) 0, calc(100% - var(--s)) 0, calc(100% - var(--s)) var(--h), calc(100% - var(--h)) var(--h),
+    calc(100% - var(--h)) var(--s), 100% var(--s), 100% calc(100% - var(--s)), calc(100% - var(--h)) calc(100% - var(--s)),
+    calc(100% - var(--h)) calc(100% - var(--h)), calc(100% - var(--s)) calc(100% - var(--h)), calc(100% - var(--s)) 100%,
+    var(--s) 100%, var(--s) calc(100% - var(--h)), var(--h) calc(100% - var(--h)), var(--h) calc(100% - var(--s)),
+    0 calc(100% - var(--s)), 0 var(--s), var(--h) var(--s), var(--h) var(--h), var(--s) var(--h);
+  --inner: calc(var(--s) + var(--w)) var(--w), calc(100% - var(--s) - var(--w)) var(--w),
+    calc(100% - var(--s) - var(--w)) calc(var(--h) + var(--w)), calc(100% - var(--h) - var(--w)) calc(var(--h) + var(--w)),
+    calc(100% - var(--h) - var(--w)) calc(var(--s) + var(--w)), calc(100% - var(--w)) calc(var(--s) + var(--w)),
+    calc(100% - var(--w)) calc(100% - var(--s) - var(--w)), calc(100% - var(--h) - var(--w)) calc(100% - var(--s) - var(--w)),
+    calc(100% - var(--h) - var(--w)) calc(100% - var(--h) - var(--w)), calc(100% - var(--s) - var(--w)) calc(100% - var(--h) - var(--w)),
+    calc(100% - var(--s) - var(--w)) calc(100% - var(--w)), calc(var(--s) + var(--w)) calc(100% - var(--w)),
+    calc(var(--s) + var(--w)) calc(100% - var(--h) - var(--w)), calc(var(--h) + var(--w)) calc(100% - var(--h) - var(--w)),
+    calc(var(--h) + var(--w)) calc(100% - var(--s) - var(--w)), var(--w) calc(100% - var(--s) - var(--w)),
+    var(--w) calc(var(--s) + var(--w)), calc(var(--h) + var(--w)) calc(var(--s) + var(--w)),
+    calc(var(--h) + var(--w)) calc(var(--h) + var(--w)), calc(var(--s) + var(--w)) calc(var(--h) + var(--w));
+  position: relative; min-width: 0; padding: 1.25rem 1.35rem 1.1rem; background: var(--glass);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2); backdrop-filter: blur(14px) saturate(1.2);
+  clip-path: polygon(var(--outer));
+}
+.frame::before { content: ""; position: absolute; inset: 0; background: var(--hairline); pointer-events: none;
+  clip-path: polygon(evenodd, var(--outer), var(--s) 0, var(--inner), calc(var(--s) + var(--w)) var(--w)); }
+
+.ctrl { margin-bottom: 0.8rem; }
+.ctrl label { display: flex; justify-content: space-between; gap: 0.5rem; font-size: 0.9rem; color: var(--text-secondary); }
+.ctrl output { color: var(--text); font-family: var(--font-display); font-weight: 600; font-variant-numeric: tabular-nums; }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.pills { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.pill { display: inline-flex; align-items: center; justify-content: center; min-height: 40px; padding: 0.4rem 0.85rem;
+  border: 1px solid var(--separator); background: var(--surface); color: var(--text); font-family: var(--font-display);
+  font-weight: 600; font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+.pill:hover { border-color: var(--accent); color: var(--accent); }
+.pill[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.theme-toggle { min-height: 40px; padding: 0.4rem 0.85rem; border: 1px solid var(--separator); background: transparent;
+  color: var(--text); font-family: var(--font-display); font-weight: 600; font-size: 0.8rem; letter-spacing: 0.1em;
+  text-transform: uppercase; cursor: pointer; }
+.theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+.hr { border: 0; border-top: var(--w) solid var(--ornament); margin: 1rem 0; }
+
+.tiles { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); }
+.stat-k { margin: 0 0 0.2rem; font-family: var(--font-display); font-size: 0.8rem; font-weight: 600;
+  letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-secondary); }
+.stat-v { margin: 0; font-family: var(--font-display); font-weight: 600; font-size: clamp(1.8rem, 1.5rem + 1vw, 2.4rem);
+  line-height: 1.1; color: var(--accent); font-variant-numeric: tabular-nums; }
+.stat-d { margin: 0.25rem 0 0; font-size: 0.85rem; color: var(--text-secondary); }
+
+.bars { display: grid; gap: 0.6rem; margin: 0; padding: 0.85rem 1rem; list-style: none;
+  border: 1px solid var(--separator); background: var(--background); }
+.bar-row { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr) 7.5rem; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
+.bar-track { height: 12px; background: var(--surface); border: 1px solid var(--separator); }
+.bar { height: 100%; min-width: 2px; }
+.num { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.04em; color: var(--text-secondary);
+  text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.swatch { display: inline-block; width: 0.7rem; height: 0.7rem; transform: rotate(45deg); margin-right: 0.5rem; vertical-align: 0.05em; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { text-align: left; padding: 0.4rem 0.45rem; border-bottom: 1px solid color-mix(in srgb, var(--separator) 45%, transparent); }
+th { font-family: var(--font-display); font-weight: 600; font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--text-secondary); }
+td.r, th.r { text-align: right; font-variant-numeric: tabular-nums; }
+td:nth-child(n+2) { white-space: nowrap; }
+tbody tr { cursor: pointer; }
+tbody tr:hover, tbody tr.sel { background: color-mix(in srgb, var(--accent-2) 12%, transparent); }
+.explain .row { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr) 6rem; gap: 0.6rem; align-items: center; font-size: 0.88rem; margin: 0.35rem 0; }
+.explain .track { height: 10px; background: var(--background); border: 1px solid var(--separator); }
+.explain .fill { height: 100%; background: var(--accent-2); }
+.note { font-size: 0.82rem; color: var(--text-secondary); margin: 0.75rem 0 0; }
+footer.wrap { padding-bottom: 2rem; color: var(--text-secondary); font-size: 0.9rem; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--separator);
+  padding: 0.35rem 0.55rem; font-size: 0.8rem; display: none; z-index: 10; }
+@media (prefers-reduced-motion: no-preference) {
+  .rule { animation: draw 1.1s cubic-bezier(0.2, 0.7, 0.2, 1) 0.15s both; transform-origin: center; }
+  @keyframes draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+}
+@media (prefers-reduced-transparency: reduce) { .frame { background: var(--surface); backdrop-filter: none; } }
+@media (prefers-contrast: more) {
+  :root { --hairline: var(--text); --w: 2px; }
+  .frame { background: var(--surface); backdrop-filter: none; }
+  .lead, .note, .stat-k, .stat-d, .num { color: var(--text); }
+}
+@media (forced-colors: active) { .frame::before { display: none; } .frame { border: 1px solid CanvasText; } }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <div class="topline">
+    <p class="kicker">Governed analytics &middot; synthetic data</p>
+    <button type="button" class="theme-toggle" id="theme-toggle">Dark mode</button>
+  </div>
+  <h1>Customer Health Score Lab</h1>
+  <p class="lead">Adjust the weights, then check the backtest: does the score actually rank the accounts that
+    churned below the ones that renewed? All <span id="n-accounts"></span> accounts are synthetic
+    (generator seed <span id="seed"></span>). Nothing here is real customer data.</p>
+  <span class="rule" aria-hidden="true"></span>
+</header>
+<main class="wrap">
+  <section class="frame" aria-labelledby="w-h">
+    <div class="section-title"><span class="numeral" aria-hidden="true">I</span><h2 id="w-h">Weights</h2><span class="rule" aria-hidden="true"></span></div>
+    <div class="pills" role="group" aria-label="Weight presets">
+      <button type="button" class="pill" data-preset="default">Default</button>
+      <button type="button" class="pill" data-preset="naive">Naive</button>
+      <button type="button" class="pill" data-preset="equal">Equal</button>
+    </div>
+    <div id="sliders"></div>
+    <hr class="hr">
+    <div class="ctrl"><label for="green_min">Green at or above <output id="o-green_min"></output></label>
+      <input id="green_min" type="range" min="1" max="100" step="1"></div>
+    <div class="ctrl"><label for="yellow_min">Yellow at or above <output id="o-yellow_min"></output></label>
+      <input id="yellow_min" type="range" min="0" max="99" step="1"></div>
+    <p class="note">Weights are relative: each signal's share of 100 points is its weight divided by the
+      sum. Thresholds are a human decision: review them against the band churn rates before use.</p>
+  </section>
+  <div class="stack">
+    <section class="tiles" aria-label="Backtest headline metrics">
+      <div class="frame"><p class="stat-k">AUC</p><p class="stat-v" id="t-auc"></p><p class="stat-d" id="d-auc"></p></div>
+      <div class="frame"><p class="stat-k">Churned, lowest 50</p><p class="stat-v" id="t-prec"></p><p class="stat-d" id="d-prec"></p></div>
+      <div class="frame"><p class="stat-k">Lift, lowest 50</p><p class="stat-v" id="t-lift"></p><p class="stat-d" id="d-lift"></p></div>
+      <div class="frame"><p class="stat-k">Red-band churn</p><p class="stat-v" id="t-red"></p><p class="stat-d" id="d-red"></p></div>
+    </section>
+    <div class="cols">
+      <section class="frame" aria-labelledby="b-h">
+        <div class="section-title"><span class="numeral" aria-hidden="true">II</span><h2 id="b-h">Churn by band</h2><span class="rule" aria-hidden="true"></span></div>
+        <div class="bars" id="bands"></div>
+        <p class="note" id="base-note"></p>
+      </section>
+      <section class="frame" aria-labelledby="c-h">
+        <div class="section-title"><span class="numeral" aria-hidden="true">III</span><h2 id="c-h">Calibration</h2><span class="rule" aria-hidden="true"></span></div>
+        <div class="bars" id="calib"></div>
+        <p class="note">Churn rate by score decile, lowest scores first. A trustworthy score shows churn falling as scores rise.</p>
+      </section>
+    </div>
+    <div class="cols">
+      <section class="frame" aria-labelledby="r-h">
+        <div class="section-title"><span class="numeral" aria-hidden="true">IV</span><h2 id="r-h">Lowest 12 scores</h2><span class="rule" aria-hidden="true"></span></div>
+        <table><thead><tr><th>Account</th><th>Segment</th><th class="r">Score</th><th>Band</th><th>Outcome</th></tr></thead>
+          <tbody id="risk"></tbody></table>
+        <p class="note">Select a row to see why it scored that way.</p>
+      </section>
+      <section class="frame explain" aria-labelledby="e-h">
+        <div class="section-title"><span class="numeral" aria-hidden="true">V</span><h2 id="e-h">Why this score</h2><span class="rule" aria-hidden="true"></span></div>
+        <div id="explain"></div>
+      </section>
+    </div>
+  </div>
+</main>
+<footer class="wrap">A method demo: explicit weights, explainable contributions, backtest before trust, human review of
+  thresholds. <a href="https://marlonliemann.com">marlonliemann.com</a></footer>
+<div id="tip" role="tooltip"></div>
+<script id="lab-data" type="application/json">{"seed":42,"signals":[{"key":"usage_trend","label":"Product usage trend (90d)","lo":-0.4,"hi":0.4,"higher_is_better":true},{"key":"seat_utilization","label":"Seat utilization","lo":0.0,"hi":1.0,"higher_is_better":true},{"key":"tickets_per_month","label":"Support ticket volume","lo":0.0,"hi":10.0,"higher_is_better":false},{"key":"high_sev_share","label":"High-severity ticket share","lo":0.0,"hi":0.6,"higher_is_better":false},{"key":"survey_score","label":"Survey score (0-10)","lo":0.0,"hi":10.0,"higher_is_better":true},{"key":"onboarding_completion","label":"Onboarding completion","lo":0.0,"hi":1.0,"higher_is_better":true},{"key":"exec_sponsor","label":"Exec sponsor engaged","lo":0.0,"hi":1.0,"higher_is_better":true}],"presets":{"default":{"weights":{"usage_trend":25.0,"seat_utilization":20.0,"tickets_per_month":5.0,"high_sev_share":10.0,"survey_score":5.0,"onboarding_completion":15.0,"exec_sponsor":20.0},"green_min":70.0,"yellow_min":50.0},"naive":{"weights":{"usage_trend":10.0,"seat_utilization":10.0,"tickets_per_month":20.0,"high_sev_share":5.0,"survey_score":40.0,"onboarding_completion":10.0,"exec_sponsor":5.0},"green_min":70.0,"yellow_min":50.0},"equal":{"weights":{"usage_trend":10.0,"seat_utilization":10.0,"tickets_per_month":10.0,"high_sev_share":10.0,"survey_score":10.0,"onboarding_completion":10.0,"exec_sponsor":10.0},"green_min":70.0,"yellow_min":50.0}},"reference":{"default":{"auc":0.753868,"precision_at_n":0.44,"lift_at_n":2.291667}},"accounts":[["ACCT-0001","Sorrion 001","SMB",0.03,0.773,3.0,0.231,7.9,0.613,0,1],["ACCT-0002","Quindova 002","Mid-Market",0.271,0.727,0.0,0.247,6.9,0.864,0,1],["ACCT-0003","Sorsela 003","Enterprise",0.103,0.513,3.0,0.206,7.7,0.819,1,1],["ACCT-0004","Yevsela 004","SMB",-0.058,0.585,0.0,0.112,5.5,0.76,1,1],["ACCT-0005","Torvex 005","SMB",0.275,0.853,0.0,0.236,6.3,0.837,1,1],["ACCT-0006","Mirzeth 006","SMB",0.155,0.809,2.0,0.202,7.5,0.906,0,1],["ACCT-0007","Kelbant 007","SMB",0.077,0.847,3.0,0.083,6.9,0.721,0,1],["ACCT-0008","Yevrion 008","SMB",-0.282,0.312,4.0,0.346,6.9,0.874,0,0],["ACCT-0009","Dradova 009","SMB",-0.032,0.808,1.0,0.288,6.7,0.462,0,1],["ACCT-0010","Zarmora 010","Mid-Market",0.48,0.925,0.0,0.101,7.8,0.713,1,1],["ACCT-0011","Brymora 011","SMB",-0.029,0.687,5.0,0.319,8.1,0.564,0,1],["ACCT-0012","Veltaro 012","Enterprise",0.172,0.859,1.0,0.026,8.3,0.961,0,0],["ACCT-0013","Ixvex 013","SMB",-0.265,0.132,2.0,0.123,9.1,0.603,0,1],["ACCT-0014","Zarsela 014","SMB",0.064,0.778,0.0,0.038,7.7,0.699,0,0],["ACCT-0015","Zarmora 015","Enterprise",-0.126,0.598,5.0,0.209,5.7,0.46,1,1],["ACCT-0016","Velsela 016","Enterprise",0.5,0.946,0.0,0.021,8.9,0.968,1,1],["ACCT-0017","Pellune 017","Mid-Market",-0.088,0.62,3.0,0.113,9.2,0.85,1,0],["ACCT-0018","Quinvani 018","SMB",-0.049,0.647,4.0,0.279,7.3,0.501,0,0],["ACCT-0019","Fenzeth 019","SMB",0.081,0.783,1.0,0.49,5.7,0.943,0,1],["ACCT-0020","Drazeth 020","Mid-Market",-0.236,0.726,1.0,0.15,7.2,0.838,0,1],["ACCT-0021","Fenzeth 021","Enterprise",0.319,0.761,3.0,0.152,6.6,0.404,1,1],["ACCT-0022","Fenrion 022","SMB",0.069,0.835,0.0,0.218,6.6,0.829,1,1],["ACCT-0023","Vellune 023","Mid-Market",0.3,0.615,2.0,0.163,9.8,0.662,1,1],["ACCT-0024","Dravex 024","Mid-Market",0.162,0.682,6.0,0.09,5.3,0.964,1,1],["ACCT-0025","Sormora 025","SMB",-0.047,0.251,4.0,0.142,3.6,0.886,0,1],["ACCT-0026","Yevsela 026","SMB",0.202,0.948,4.0,0.046,6.0,0.957,0,1],["ACCT-0027","Pelvani 027","SMB",0.236,0.749,1.0,0.1,9.2,0.87,0,0],["ACCT-0028","Pelbant 028","SMB",0.123,0.685,1.0,0.193,6.0,0.443,1,1],["ACCT-0029","Mirrion 029","Mid-Market",-0.093,0.589,2.0,0.226,4.6,0.917,0,0],["ACCT-0030","Zarquor 030","Mid-Market",0.047,0.797,1.0,0.081,7.7,0.876,0,1],["ACCT-0031","Draquor 031","Enterprise",-0.103,0.488,2.0,0.303,10.0,0.519,0,1],["ACCT-0032","Yevtaro 032","SMB",-0.068,0.802,1.0,0.274,6.4,0.913,0,1],["ACCT-0033","Sordova 033","Mid-Market",-0.017,0.929,4.0,0.068,10.0,0.839,0,1],["ACCT-0034","Fenmora 034","Mid-Market",0.038,0.612,5.0,0.228,6.4,0.829,1,1],["ACCT-0035","Ixquor 035","SMB",0.139,0.858,2.0,0.453,7.8,0.955,1,1],["ACCT-0036","Keldris 036","SMB",-0.027,0.619,4.0,0.153,5.9,0.773,1,1],["ACCT-0037","Quinbant 037","Mid-Market",0.114,0.536,0.0,0.221,8.3,0.772,0,0],["ACCT-0038","Quinvex 038","Mid-Market",0.337,0.496,2.0,0.133,7.9,0.933,0,1],["ACCT-0039","Brydris 039","SMB",0.042,0.763,4.0,0.067,8.1,0.833,0,1],["ACCT-0040","Yevlune 040","SMB",0.041,0.813,0.0,0.05,8.1,0.812,0,0],["ACCT-0041","Lumdova 041","Mid-Market",-0.146,0.463,3.0,0.258,8.3,0.749,1,1],["ACCT-0042","Torrion 042","Mid-Market",0.154,0.832,1.0,0.12,8.2,0.966,1,1],["ACCT-0043","Mirbant 043","SMB",-0.123,0.495,3.0,0.261,7.9,0.37,0,0],["ACCT-0044","Ostlune 044","SMB",-0.01,0.78,4.0,0.257,8.5,0.75,0,1],["ACCT-0045","Ixdova 045","SMB",0.261,0.869,0.0,0.05,8.4,0.917,0,1],["ACCT-0046","Vellune 046","SMB",0.23,0.851,3.0,0.335,5.0,0.783,1,1],["ACCT-0047","Pelmora 047","Mid-Market",-0.124,0.675,2.0,0.068,6.8,0.772,0,1],["ACCT-0048","Veldova 048","Enterprise",0.189,0.622,3.0,0.05,7.3,0.944,1,1],["ACCT-0049","Lumdris 049","Enterprise",0.039,0.129,7.0,0.247,3.9,0.673,1,1],["ACCT-0050","Kelvex 050","SMB",-0.074,0.477,1.0,0.194,5.9,0.722,1,1],["ACCT-0051","Cavrion 051","SMB",0.078,0.372,2.0,0.111,3.8,0.551,0,1],["ACCT-0052","Velrion 052","Mid-Market",0.367,0.856,1.0,0.121,9.7,0.321,1,1],["ACCT-0053","Ostsela 053","Enterprise",-0.238,0.485,2.0,0.325,5.7,0.703,0,1],["ACCT-0054","Kellune 054","SMB",-0.028,0.653,2.0,0.202,7.4,0.736,0,1],["ACCT-0055","Mirmora 055","Enterprise",-0.341,0.318,2.0,0.766,5.8,0.415,0,0],["ACCT-0056","Sordova 056","SMB",0.087,0.454,1.0,0.167,7.6,0.899,0,1],["ACCT-0057","Bryquor 057","SMB",0.167,0.709,2.0,0.05,8.0,0.803,1,1],["ACCT-0058","Bryquor 058","SMB",0.085,0.922,1.0,0.13,7.6,0.968,1,1],["ACCT-0059","Ostvex 059","Mid-Market",-0.002,0.738,4.0,0.075,5.4,0.754,0,0],["ACCT-0060","Bryquor 060","SMB",0.193,0.939,2.0,0.064,8.7,0.876,1,1],["ACCT-0061","Zarvani 061","SMB",0.313,0.925,0.0,0.183,8.0,0.914,1,1],["ACCT-0062","Drazeth 062","SMB",0.041,0.725,1.0,0.068,7.2,0.831,0,1],["ACCT-0063","Brydova 063","SMB",0.134,0.632,1.0,0.112,10.0,0.789,1,1],["ACCT-0064","Ixdris 064","Mid-Market",-0.137,0.866,4.0,0.19,7.0,0.768,1,1],["ACCT-0065","Cavmora 065","Mid-Market",-0.11,0.633,6.0,0.519,5.6,0.715,0,1],["ACCT-0066","Zarmora 066","Mid-Market",0.053,0.792,0.0,0.186,5.9,0.608,1,1],["ACCT-0067","Quinmora 067","SMB",0.057,0.502,4.0,0.164,7.5,0.571,0,0],["ACCT-0068","Zarzeth 068","Mid-Market",0.18,0.583,0.0,0.231,5.9,0.467,0,1],["ACCT-0069","Brydris 069","SMB",-0.015,0.793,2.0,0.204,7.4,0.611,0,0],["ACCT-0070","Yevtaro 070","SMB",0.181,0.836,1.0,0.056,6.0,0.916,1,1],["ACCT-0071","Sortaro 071","Mid-Market",0.035,0.644,4.0,0.114,3.9,0.358,1,1],["ACCT-0072","Mirquor 072","Mid-Market",0.224,0.942,1.0,0.266,8.8,0.976,0,1],["ACCT-0073","Zarbant 073","Mid-Market",0.171,0.806,1.0,0.034,8.1,0.952,0,1],["ACCT-0074","Mirlune 074","Mid-Market",0.028,0.522,2.0,0.18,4.7,0.931,1,0],["ACCT-0075","Mirsela 075","Enterprise",0.228,0.796,1.0,0.055,10.0,0.737,0,1],["ACCT-0076","Ixdris 076","Mid-Market",-0.204,0.888,0.0,0.145,5.3,0.856,0,1],["ACCT-0077","Cavsela 077","SMB",0.074,0.491,5.0,0.22,8.1,0.692,0,0],["ACCT-0078","Lumzeth 078","Mid-Market",-0.169,0.785,1.0,0.171,5.6,0.885,0,1],["ACCT-0079","Kellune 079","SMB",0.153,0.865,0.0,0.037,4.9,0.822,0,1],["ACCT-0080","Fentaro 080","Mid-Market",0.204,0.907,1.0,0.117,7.7,0.79,0,1],["ACCT-0081","Brymora 081","Mid-Market",-0.185,0.858,6.0,0.261,7.9,0.879,0,1],["ACCT-0082","Kelsela 082","Mid-Market",0.16,0.879,1.0,0.106,7.0,0.862,0,1],["ACCT-0083","Cavdris 083","SMB",-0.004,0.549,1.0,0.143,7.0,0.731,0,1],["ACCT-0084","Zardova 084","Mid-Market",-0.092,0.738,1.0,0.067,4.7,0.594,1,1],["ACCT-0085","Quinsela 085","SMB",-0.101,0.755,1.0,0.065,9.0,0.721,0,1],["ACCT-0086","Kelbant 086","SMB",0.105,0.739,2.0,0.027,7.3,0.462,0,1],["ACCT-0087","Mirvani 087","SMB",0.09,0.662,3.0,0.238,6.1,0.891,0,0],["ACCT-0088","Sorvani 088","SMB",0.215,0.944,1.0,0.209,9.0,0.846,1,1],["ACCT-0089","Lumdova 089","Mid-Market",0.294,0.808,2.0,0.127,9.5,0.916,0,1],["ACCT-0090","Kelvani 090","SMB",-0.149,0.208,2.0,0.354,5.6,0.624,0,1],["ACCT-0091","Zarvex 091","SMB",0.088,0.798,4.0,0.157,7.0,0.612,1,1],["ACCT-0092","Lumtaro 092","SMB",-0.164,0.262,6.0,0.395,7.4,0.702,0,1],["ACCT-0093","Quinmora 093","Mid-Market",0.173,0.555,0.0,0.093,5.4,0.694,0,1],["ACCT-0094","Kelquor 094","Mid-Market",-0.106,0.183,4.0,0.637,5.9,0.619,0,1],["ACCT-0095","Quinlune 095","SMB",0.202,0.776,3.0,0.053,9.1,0.811,1,1],["ACCT-0096","Sordris 096","SMB",-0.263,0.507,1.0,0.723,10.0,0.163,0,1],["ACCT-0097","Mirmora 097","SMB",0.097,0.41,1.0,0.25,7.2,0.839,1,1],["ACCT-0098","Mirbant 098","Mid-Market",0.073,0.689,4.0,0.21,8.3,0.943,1,1],["ACCT-0099","Lumquor 099","Mid-Market",0.004,0.48,3.0,0.46,10.0,0.748,1,1],["ACCT-0100","Kelbant 100","Mid-Market",-0.104,0.38,2.0,0.031,7.8,0.8,0,1],["ACCT-0101","Quindova 101","Mid-Market",0.044,0.869,2.0,0.05,8.2,0.795,1,1],["ACCT-0102","Yevlune 102","SMB",0.029,0.487,2.0,0.102,9.4,0.69,0,1],["ACCT-0103","Mirzeth 103","Enterprise",0.085,0.829,1.0,0.047,7.7,0.953,1,1],["ACCT-0104","Quinsela 104","Mid-Market",-0.32,0.853,4.0,0.336,5.6,0.504,1,0],["ACCT-0105","Lumvani 105","SMB",-0.081,0.372,2.0,0.048,5.8,0.308,0,1],["ACCT-0106","Lummora 106","Mid-Market",0.073,0.547,3.0,0.218,6.5,0.983,1,1],["ACCT-0107","Dravex 107","SMB",-0.118,0.357,7.0,0.195,7.1,0.75,0,1],["ACCT-0108","Lumrion 108","SMB",0.07,0.814,1.0,0.141,8.7,0.877,1,1],["ACCT-0109","Ostquor 109","Mid-Market",0.018,0.733,4.0,0.188,4.6,0.485,1,1],["ACCT-0110","Drarion 110","Mid-Market",0.052,0.421,5.0,0.309,4.8,0.473,0,0],["ACCT-0111","Lumdova 111","Enterprise",0.086,0.848,1.0,0.032,7.2,0.649,1,1],["ACCT-0112","Ostsela 112","SMB",-0.051,0.526,1.0,0.673,6.8,0.94,1,0],["ACCT-0113","Vellune 113","SMB",-0.161,0.151,4.0,0.381,6.0,0.793,1,1],["ACCT-0114","Veldris 114","SMB",0.253,0.915,0.0,0.056,10.0,0.897,0,1],["ACCT-0115","Yevlune 115","SMB",0.059,0.691,4.0,0.281,7.1,0.904,0,1],["ACCT-0116","Ostquor 116","Mid-Market",-0.424,0.302,10.0,0.321,7.0,0.265,0,0],["ACCT-0117","Quintaro 117","Enterprise",-0.168,0.339,2.0,0.159,7.3,0.266,1,1],["ACCT-0118","Yevbant 118","Mid-Market",0.11,0.619,4.0,0.217,4.2,0.725,0,1],["ACCT-0119","Pellune 119","SMB",0.146,0.72,5.0,0.166,8.7,0.962,0,1],["ACCT-0120","Quinbant 120","SMB",0.041,0.37,4.0,0.145,7.1,0.758,0,1],["ACCT-0121","Ixmora 121","Enterprise",-0.156,0.368,2.0,0.466,7.5,0.465,0,1],["ACCT-0122","Torvani 122","SMB",-0.117,0.435,2.0,0.072,8.5,0.803,0,0],["ACCT-0123","Veldova 123","SMB",0.143,0.618,3.0,0.376,7.1,0.906,1,0],["ACCT-0124","Zarsela 124","SMB",0.067,0.307,0.0,0.183,6.9,0.802,0,0],["ACCT-0125","Mirsela 125","Mid-Market",-0.296,0.489,2.0,0.546,3.7,0.698,0,1],["ACCT-0126","Mirvani 126","Mid-Market",-0.11,0.645,0.0,0.233,5.4,0.803,1,1],["ACCT-0127","Ostdova 127","Enterprise",-0.049,0.597,3.0,0.262,5.5,0.698,1,1],["ACCT-0128","Zarrion 128","SMB",0.178,0.591,0.0,0.212,8.4,0.674,1,1],["ACCT-0129","Pellune 129","SMB",0.066,0.607,3.0,0.038,7.1,0.889,1,0],["ACCT-0130","Pelsela 130","SMB",0.206,0.94,2.0,0.105,7.7,0.631,1,1],["ACCT-0131","Drarion 131","SMB",-0.043,0.51,3.0,0.522,6.4,0.656,0,0],["ACCT-0132","Torsela 132","Mid-Market",-0.047,0.758,2.0,0.149,4.0,0.766,0,1],["ACCT-0133","Yevsela 133","SMB",0.045,0.773,4.0,0.259,5.4,0.862,0,0],["ACCT-0134","Cavzeth 134","Mid-Market",0.015,0.9,3.0,0.237,7.4,0.598,1,1],["ACCT-0135","Drabant 135","Mid-Market",0.241,0.879,0.0,0.014,9.9,0.978,1,1],["ACCT-0136","Kelvani 136","SMB",0.178,0.826,1.0,0.167,5.6,0.851,0,1],["ACCT-0137","Zarrion 137","SMB",0.219,0.922,1.0,0.042,4.5,0.858,1,1],["ACCT-0138","Zarsela 138","SMB",-0.044,0.428,5.0,0.484,7.7,0.447,0,1],["ACCT-0139","Ostvex 139","SMB",0.027,0.59,3.0,0.084,7.3,0.949,1,1],["ACCT-0140","Zarrion 140","SMB",0.182,0.882,0.0,0.068,8.8,0.737,1,1],["ACCT-0141","Peltaro 141","SMB",-0.137,0.416,6.0,0.049,5.2,0.239,0,1],["ACCT-0142","Dradris 142","SMB",-0.1,0.595,4.0,0.217,5.1,0.632,0,1],["ACCT-0143","Torsela 143","Mid-Market",-0.145,0.486,2.0,0.532,3.2,0.703,0,1],["ACCT-0144","Cavquor 144","SMB",0.005,0.584,3.0,0.181,7.7,0.315,1,1],["ACCT-0145","Ostrion 145","SMB",-0.099,0.532,2.0,0.163,6.6,0.557,1,0],["ACCT-0146","Lumvex 146","Enterprise",-0.238,0.589,2.0,0.395,5.4,0.949,1,1],["ACCT-0147","Sormora 147","SMB",-0.288,0.437,4.0,0.35,9.2,0.604,0,1],["ACCT-0148","Osttaro 148","SMB",-0.075,0.473,1.0,0.285,6.1,0.56,0,1],["ACCT-0149","Ostdris 149","Mid-Market",0.043,0.671,4.0,0.21,6.7,0.918,1,1],["ACCT-0150","Quindris 150","Mid-Market",0.08,0.701,1.0,0.33,4.4,0.843,1,1],["ACCT-0151","Zarmora 151","SMB",0.09,0.352,2.0,0.226,5.7,0.666,0,0],["ACCT-0152","Ostbant 152","SMB",0.061,0.483,3.0,0.064,6.7,0.765,1,1],["ACCT-0153","Brymora 153","Mid-Market",0.222,0.783,3.0,0.225,8.4,0.62,1,1],["ACCT-0154","Pellune 154","SMB",-0.071,0.504,1.0,0.295,9.5,0.79,0,1],["ACCT-0155","Velmora 155","Enterprise",0.111,0.9,2.0,0.077,8.4,0.937,0,1],["ACCT-0156","Quinvex 156","SMB",0.006,0.628,6.0,0.066,8.5,0.767,1,1],["ACCT-0157","Cavrion 157","SMB",0.124,0.81,2.0,0.172,7.1,0.822,1,0],["ACCT-0158","Mirdova 158","Mid-Market",-0.445,0.29,1.0,0.493,6.7,0.149,0,0],["ACCT-0159","Zarrion 159","Mid-Market",-0.008,0.352,2.0,0.253,7.6,0.866,0,1],["ACCT-0160","Tordris 160","Mid-Market",0.007,0.583,1.0,0.149,10.0,0.863,0,1],["ACCT-0161","Lumdova 161","Mid-Market",-0.012,0.663,2.0,0.109,9.3,0.495,0,0],["ACCT-0162","Yevtaro 162","Mid-Market",0.014,0.837,2.0,0.109,10.0,0.915,0,1],["ACCT-0163","Zarmora 163","SMB",0.283,0.969,0.0,0.084,9.4,0.821,1,1],["ACCT-0164","Pelvex 164","Mid-Market",-0.051,0.805,2.0,0.158,7.2,0.356,1,1],["ACCT-0165","Yevsela 165","SMB",0.363,0.891,1.0,0.067,9.3,0.857,1,1],["ACCT-0166","Ixbant 166","SMB",-0.125,0.508,4.0,0.366,8.1,0.715,0,1],["ACCT-0167","Fendova 167","SMB",0.233,0.916,3.0,0.177,7.5,0.938,1,1],["ACCT-0168","Yevmora 168","SMB",-0.094,0.911,1.0,0.406,7.2,0.722,1,1],["ACCT-0169","Cavtaro 169","Enterprise",0.034,0.76,0.0,0.25,4.0,0.858,0,1],["ACCT-0170","Yevsela 170","SMB",0.401,0.872,3.0,0.036,7.9,0.88,0,1],["ACCT-0171","Zardris 171","SMB",0.06,0.892,5.0,0.034,5.1,0.904,1,1],["ACCT-0172","Sordova 172","Mid-Market",0.162,0.853,1.0,0.205,7.5,0.787,0,1],["ACCT-0173","Kelzeth 173","SMB",0.123,0.715,4.0,0.036,8.3,0.857,1,1],["ACCT-0174","Lumlune 174","Enterprise",0.038,0.417,6.0,0.074,10.0,0.553,0,1],["ACCT-0175","Mirquor 175","Mid-Market",0.059,0.779,3.0,0.178,7.6,0.838,1,1],["ACCT-0176","Brytaro 176","SMB",0.216,0.827,1.0,0.161,8.2,0.885,1,1],["ACCT-0177","Osttaro 177","SMB",-0.021,0.586,2.0,0.178,6.1,0.93,1,1],["ACCT-0178","Zartaro 178","Enterprise",-0.129,0.79,1.0,0.469,6.7,0.875,0,0],["ACCT-0179","Brytaro 179","SMB",0.187,0.491,0.0,0.084,5.3,0.864,1,1],["ACCT-0180","Mirmora 180","SMB",0.063,0.908,0.0,0.08,5.5,0.733,1,1],["ACCT-0181","Yevvex 181","Mid-Market",0.351,0.897,1.0,0.091,6.5,0.889,1,1],["ACCT-0182","Zarlune 182","Mid-Market",0.249,0.773,2.0,0.211,4.9,0.848,0,1],["ACCT-0183","Sorbant 183","Mid-Market",-0.038,0.773,1.0,0.192,6.2,0.381,0,1],["ACCT-0184","Mirmora 184","Mid-Market",0.383,0.844,0.0,0.124,6.2,0.888,0,1],["ACCT-0185","Veldris 185","Enterprise",0.06,0.432,1.0,0.547,7.3,0.712,0,0],["ACCT-0186","Cavbant 186","SMB",0.214,0.579,1.0,0.058,7.7,0.849,1,1],["ACCT-0187","Quinrion 187","SMB",0.019,0.717,1.0,0.092,9.9,0.954,1,1],["ACCT-0188","Yevsela 188","SMB",0.166,0.531,0.0,0.061,8.3,0.957,1,1],["ACCT-0189","Kelsela 189","Enterprise",0.198,0.87,0.0,0.04,6.0,0.886,1,1],["ACCT-0190","Drabant 190","SMB",-0.197,0.484,2.0,0.211,10.0,0.235,0,0],["ACCT-0191","Ixvani 191","Mid-Market",0.001,0.788,1.0,0.14,8.0,0.813,1,1],["ACCT-0192","Mirmora 192","Mid-Market",0.035,0.686,2.0,0.175,4.5,0.902,1,1],["ACCT-0193","Lumvex 193","SMB",-0.032,0.785,1.0,0.522,7.0,0.766,1,0],["ACCT-0194","Yevdova 194","Enterprise",0.009,0.633,3.0,0.306,6.2,0.876,0,0],["ACCT-0195","Velmora 195","SMB",-0.059,0.663,1.0,0.321,6.0,0.648,0,0],["ACCT-0196","Brybant 196","SMB",-0.02,0.766,2.0,0.104,7.7,0.57,0,1],["ACCT-0197","Zartaro 197","SMB",-0.007,0.505,4.0,0.246,9.0,0.926,1,0],["ACCT-0198","Brytaro 198","SMB",-0.189,0.585,5.0,0.562,7.9,0.889,1,1],["ACCT-0199","Ixzeth 199","SMB",-0.289,0.42,4.0,0.343,5.8,0.211,1,1],["ACCT-0200","Ostquor 200","SMB",0.014,0.956,0.0,0.189,6.5,0.742,1,1],["ACCT-0201","Bryzeth 201","SMB",-0.045,0.817,0.0,0.336,5.5,0.728,1,1],["ACCT-0202","Fenlune 202","SMB",0.014,0.881,2.0,0.275,6.5,0.624,1,1],["ACCT-0203","Veltaro 203","Mid-Market",-0.029,0.617,2.0,0.131,7.0,0.915,1,1],["ACCT-0204","Brytaro 204","Mid-Market",-0.298,0.36,3.0,0.31,5.7,0.737,0,1],["ACCT-0205","Drataro 205","SMB",-0.046,0.555,0.0,0.303,6.0,0.872,1,1],["ACCT-0206","Pelrion 206","SMB",-0.121,0.527,5.0,0.105,3.3,0.811,0,1],["ACCT-0207","Yevlune 207","Enterprise",0.185,0.845,1.0,0.052,5.7,0.769,1,1],["ACCT-0208","Ostdova 208","SMB",0.173,0.891,4.0,0.107,5.3,0.866,0,1],["ACCT-0209","Brymora 209","Mid-Market",0.004,0.797,2.0,0.212,6.8,0.788,1,1],["ACCT-0210","Yevdova 210","SMB",0.082,0.749,1.0,0.251,5.1,0.736,1,0],["ACCT-0211","Sordris 211","Mid-Market",0.023,0.825,2.0,0.536,6.2,0.772,1,1],["ACCT-0212","Pellune 212","Mid-Market",-0.212,0.243,2.0,0.048,8.3,0.928,0,0],["ACCT-0213","Cavtaro 213","Mid-Market",0.071,0.889,1.0,0.284,6.4,0.856,0,1],["ACCT-0214","Ixbant 214","SMB",-0.078,0.385,1.0,0.109,8.0,0.898,1,1],["ACCT-0215","Lumsela 215","SMB",-0.373,0.177,8.0,0.23,10.0,0.716,0,1],["ACCT-0216","Zardova 216","Enterprise",0.091,0.852,2.0,0.151,6.2,0.591,1,1],["ACCT-0217","Velsela 217","Mid-Market",0.02,0.763,3.0,0.155,8.9,0.667,1,1],["ACCT-0218","Velquor 218","Mid-Market",0.003,0.705,1.0,0.185,5.8,0.934,1,1],["ACCT-0219","Osttaro 219","Mid-Market",0.042,0.7,1.0,0.105,3.7,0.813,1,1],["ACCT-0220","Quinbant 220","SMB",-0.087,0.612,4.0,0.211,6.7,0.702,1,1],["ACCT-0221","Lumdova 221","SMB",0.208,0.867,3.0,0.093,9.0,0.929,1,1],["ACCT-0222","Sorquor 222","SMB",0.099,0.901,1.0,0.073,5.2,0.861,1,1],["ACCT-0223","Mirrion 223","Mid-Market",0.161,0.76,2.0,0.183,10.0,0.647,0,1],["ACCT-0224","Velsela 224","SMB",0.049,0.415,1.0,0.201,4.4,0.732,1,1],["ACCT-0225","Torvani 225","Enterprise",0.266,0.765,3.0,0.447,6.6,0.586,1,1],["ACCT-0226","Kelzeth 226","Mid-Market",0.16,0.568,1.0,0.308,7.0,0.71,0,1],["ACCT-0227","Yevtaro 227","Mid-Market",0.017,0.659,2.0,0.214,5.9,0.601,1,1],["ACCT-0228","Pelmora 228","SMB",0.12,0.695,1.0,0.167,5.0,0.682,1,1],["ACCT-0229","Lumtaro 229","Mid-Market",0.08,0.679,1.0,0.166,8.3,0.922,0,1],["ACCT-0230","Veldris 230","SMB",0.129,0.786,5.0,0.175,5.6,0.494,1,0],["ACCT-0231","Pelbant 231","Mid-Market",0.259,0.908,3.0,0.052,7.2,0.826,1,1],["ACCT-0232","Zarlune 232","Mid-Market",0.342,0.924,3.0,0.07,5.2,0.941,1,1],["ACCT-0233","Torlune 233","SMB",0.08,0.803,1.0,0.26,7.7,0.834,1,1],["ACCT-0234","Brydova 234","SMB",-0.13,0.748,2.0,0.316,8.9,0.147,0,1],["ACCT-0235","Tordris 235","Enterprise",0.177,0.707,4.0,0.2,7.1,0.831,0,0],["ACCT-0236","Yevrion 236","Mid-Market",0.243,0.734,4.0,0.065,8.0,0.725,1,1],["ACCT-0237","Cavvani 237","SMB",0.038,0.748,1.0,0.128,5.6,0.781,0,1],["ACCT-0238","Torbant 238","Mid-Market",-0.082,0.399,0.0,0.332,8.7,0.459,1,1],["ACCT-0239","Fenzeth 239","Mid-Market",-0.151,0.352,4.0,0.288,7.2,0.897,0,1],["ACCT-0240","Dradris 240","SMB",-0.142,0.494,4.0,0.127,9.7,0.585,0,0],["ACCT-0241","Ixvani 241","SMB",-0.15,0.849,1.0,0.186,7.7,0.918,1,1],["ACCT-0242","Cavzeth 242","Enterprise",0.051,0.894,2.0,0.127,9.7,0.965,1,0],["ACCT-0243","Torquor 243","SMB",-0.236,0.442,1.0,0.337,9.0,0.518,1,0],["ACCT-0244","Mirdris 244","SMB",-0.1,0.613,3.0,0.412,8.5,0.695,1,1],["ACCT-0245","Torvani 245","SMB",0.046,0.509,8.0,0.315,6.1,0.685,0,1],["ACCT-0246","Sortaro 246","Mid-Market",0.226,0.871,2.0,0.042,6.4,0.924,1,1],["ACCT-0247","Torrion 247","Mid-Market",0.158,0.887,2.0,0.032,9.5,0.916,1,1],["ACCT-0248","Mirtaro 248","SMB",0.026,0.782,1.0,0.162,6.7,0.84,0,1],["ACCT-0249","Ostvex 249","SMB",-0.07,0.511,2.0,0.554,8.6,0.672,0,0],["ACCT-0250","Pelbant 250","SMB",0.092,0.856,2.0,0.111,9.2,0.954,1,1],["ACCT-0251","Veldova 251","Enterprise",0.03,0.576,1.0,0.108,8.9,0.969,0,1],["ACCT-0252","Zarzeth 252","SMB",-0.341,0.335,3.0,0.578,5.2,0.504,0,0],["ACCT-0253","Sorrion 253","Mid-Market",0.047,0.876,0.0,0.102,4.4,0.575,1,1],["ACCT-0254","Dravani 254","SMB",0.254,0.91,1.0,0.121,8.5,0.867,1,1],["ACCT-0255","Brydova 255","SMB",0.299,0.716,3.0,0.078,7.1,0.838,0,1],["ACCT-0256","Torquor 256","SMB",0.2,0.777,2.0,0.041,10.0,0.856,0,1],["ACCT-0257","Ostvani 257","Enterprise",0.031,0.788,2.0,0.127,8.2,0.83,1,1],["ACCT-0258","Cavquor 258","SMB",-0.057,0.952,1.0,0.091,5.1,0.796,1,1],["ACCT-0259","Keltaro 259","SMB",0.012,0.714,3.0,0.074,6.3,0.703,0,1],["ACCT-0260","Mirdris 260","Mid-Market",0.137,0.851,2.0,0.337,8.0,0.886,1,1],["ACCT-0261","Brymora 261","Mid-Market",0.152,0.843,1.0,0.081,7.2,0.925,1,1],["ACCT-0262","Quinvani 262","Mid-Market",0.154,0.833,0.0,0.083,10.0,0.987,1,1],["ACCT-0263","Mirdris 263","SMB",0.21,0.939,1.0,0.044,4.8,0.96,1,1],["ACCT-0264","Sorvani 264","Mid-Market",0.106,0.415,5.0,0.458,8.9,0.495,0,1],["ACCT-0265","Velbant 265","Enterprise",-0.167,0.321,5.0,0.394,6.3,0.836,0,1],["ACCT-0266","Zarrion 266","SMB",0.021,0.48,7.0,0.228,7.0,0.572,1,1],["ACCT-0267","Pelzeth 267","Mid-Market",0.379,0.879,4.0,0.056,7.5,0.937,1,1],["ACCT-0268","Yevvex 268","Mid-Market",-0.047,0.497,0.0,0.233,5.4,0.718,0,1],["ACCT-0269","Tortaro 269","SMB",-0.104,0.422,0.0,0.124,7.9,0.703,0,0],["ACCT-0270","Zartaro 270","Mid-Market",0.197,0.898,2.0,0.044,5.7,0.861,0,1],["ACCT-0271","Cavvex 271","SMB",-0.003,0.674,2.0,0.219,4.6,0.712,0,1],["ACCT-0272","Torbant 272","SMB",-0.177,0.704,2.0,0.088,9.7,0.711,1,1],["ACCT-0273","Torsela 273","SMB",0.24,0.75,1.0,0.112,8.2,0.884,1,1],["ACCT-0274","Ixzeth 274","Enterprise",-0.193,0.454,7.0,0.398,10.0,0.367,1,1],["ACCT-0275","Mirbant 275","Mid-Market",0.012,0.632,6.0,0.354,7.6,0.77,0,0],["ACCT-0276","Pelvex 276","Mid-Market",-0.164,0.277,4.0,0.197,4.9,0.564,1,1],["ACCT-0277","Lumquor 277","SMB",0.009,0.469,0.0,0.062,10.0,0.819,0,1],["ACCT-0278","Velvani 278","Mid-Market",-0.149,0.681,1.0,0.176,4.9,0.77,1,1],["ACCT-0279","Dradris 279","SMB",-0.07,0.382,2.0,0.352,7.1,0.598,0,0],["ACCT-0280","Quinbant 280","Enterprise",-0.129,0.199,3.0,0.398,4.8,0.393,0,0],["ACCT-0281","Quindova 281","Enterprise",-0.002,0.382,4.0,0.215,8.6,0.555,0,0],["ACCT-0282","Draquor 282","Mid-Market",0.09,0.885,1.0,0.243,6.1,0.733,1,1],["ACCT-0283","Kelzeth 283","Mid-Market",-0.012,0.651,0.0,0.379,8.2,0.534,1,1],["ACCT-0284","Keltaro 284","SMB",0.055,0.546,0.0,0.193,6.5,0.777,1,1],["ACCT-0285","Dramora 285","SMB",-0.366,0.521,5.0,0.231,7.0,0.498,0,0],["ACCT-0286","Kelquor 286","SMB",0.045,0.806,3.0,0.124,7.7,0.654,0,1],["ACCT-0287","Bryrion 287","SMB",-0.064,0.56,4.0,0.387,9.5,0.702,1,1],["ACCT-0288","Ixquor 288","Enterprise",-0.088,0.709,2.0,0.206,6.2,0.571,0,1],["ACCT-0289","Cavbant 289","SMB",-0.252,0.586,0.0,0.192,6.3,0.857,0,0],["ACCT-0290","Fensela 290","Mid-Market",-0.063,0.614,3.0,0.149,5.7,0.723,1,1],["ACCT-0291","Veldris 291","SMB",0.18,0.695,2.0,0.109,5.9,0.869,1,1],["ACCT-0292","Lumdova 292","Enterprise",0.083,0.602,1.0,0.277,7.2,0.918,1,1],["ACCT-0293","Ostdris 293","SMB",-0.211,0.4,3.0,0.515,8.8,0.742,0,1],["ACCT-0294","Zarvani 294","Enterprise",0.201,0.811,4.0,0.108,5.6,0.806,1,1],["ACCT-0295","Tortaro 295","Mid-Market",0.072,0.757,2.0,0.171,8.6,0.491,0,1],["ACCT-0296","Mirmora 296","Mid-Market",-0.123,0.256,4.0,0.198,10.0,0.546,1,0],["ACCT-0297","Zardova 297","Mid-Market",-0.021,0.373,2.0,0.342,9.6,0.715,0,1],["ACCT-0298","Fenquor 298","Mid-Market",0.182,0.864,1.0,0.147,6.8,0.828,0,1],["ACCT-0299","Mirrion 299","SMB",0.077,0.685,2.0,0.345,9.2,0.852,0,1],["ACCT-0300","Bryrion 300","Mid-Market",0.245,0.799,3.0,0.111,5.5,0.894,1,1],["ACCT-0301","Ostrion 301","SMB",0.067,0.906,1.0,0.182,4.8,0.727,1,1],["ACCT-0302","Cavtaro 302","SMB",-0.191,0.391,2.0,0.39,10.0,0.527,0,1],["ACCT-0303","Mirsela 303","Mid-Market",0.105,0.881,2.0,0.012,5.9,0.93,1,1],["ACCT-0304","Zarsela 304","SMB",0.168,0.791,1.0,0.194,6.0,0.711,0,1],["ACCT-0305","Ixdova 305","SMB",-0.145,0.5,6.0,0.19,7.1,0.673,1,1],["ACCT-0306","Torquor 306","SMB",0.136,0.659,0.0,0.091,7.3,0.316,1,1],["ACCT-0307","Ixrion 307","Mid-Market",0.162,0.676,1.0,0.036,5.4,0.871,1,1],["ACCT-0308","Ixtaro 308","Enterprise",-0.061,0.704,4.0,0.084,5.6,0.546,1,0],["ACCT-0309","Yevquor 309","Mid-Market",0.025,0.742,1.0,0.259,7.8,0.668,1,1],["ACCT-0310","Brymora 310","SMB",0.079,0.804,4.0,0.122,4.7,0.829,0,1],["ACCT-0311","Cavzeth 311","SMB",0.058,0.648,3.0,0.162,10.0,0.604,0,0],["ACCT-0312","Velsela 312","SMB",0.071,0.853,3.0,0.085,5.3,0.904,1,1],["ACCT-0313","Brydova 313","SMB",-0.013,0.769,1.0,0.212,7.4,0.946,0,1],["ACCT-0314","Fenlune 314","Mid-Market",-0.03,0.435,4.0,0.04,7.9,0.436,1,1],["ACCT-0315","Drarion 315","Mid-Market",0.039,0.261,3.0,0.28,7.0,0.541,1,1],["ACCT-0316","Mirrion 316","Mid-Market",0.022,0.905,2.0,0.027,7.7,0.915,1,1],["ACCT-0317","Lumzeth 317","Mid-Market",-0.154,0.169,3.0,0.681,5.8,0.31,0,0],["ACCT-0318","Ixtaro 318","Mid-Market",-0.239,0.032,4.0,0.748,6.5,0.47,0,0],["ACCT-0319","Fendova 319","SMB",-0.138,0.656,3.0,0.187,8.9,0.788,0,1],["ACCT-0320","Ostmora 320","Mid-Market",-0.015,0.244,3.0,0.466,8.2,0.697,0,0],["ACCT-0321","Brysela 321","SMB",0.04,0.591,2.0,0.05,7.2,0.819,1,1],["ACCT-0322","Quinvex 322","Mid-Market",0.063,0.792,1.0,0.11,10.0,0.882,1,1],["ACCT-0323","Dravex 323","Mid-Market",-0.044,0.607,1.0,0.613,5.5,0.437,0,1],["ACCT-0324","Drataro 324","SMB",0.03,0.798,0.0,0.018,7.5,0.661,1,1],["ACCT-0325","Quinmora 325","Mid-Market",-0.321,0.388,3.0,0.595,6.9,0.682,0,0],["ACCT-0326","Sorrion 326","SMB",0.026,0.552,1.0,0.277,8.1,0.848,1,1],["ACCT-0327","Ostdris 327","Mid-Market",0.09,0.842,1.0,0.069,8.1,0.893,1,1],["ACCT-0328","Fendris 328","SMB",-0.137,0.417,2.0,0.503,7.3,0.651,0,0],["ACCT-0329","Peldova 329","Mid-Market",-0.182,0.822,2.0,0.141,7.9,0.748,0,0],["ACCT-0330","Mirquor 330","SMB",-0.087,0.77,0.0,0.205,6.9,0.776,0,0],["ACCT-0331","Lumvex 331","SMB",-0.182,0.623,0.0,0.185,2.9,0.813,0,0],["ACCT-0332","Zarzeth 332","Mid-Market",-0.091,0.894,0.0,0.11,6.4,0.925,0,1],["ACCT-0333","Quintaro 333","SMB",-0.111,0.588,2.0,0.165,4.8,0.452,0,0],["ACCT-0334","Dradova 334","SMB",0.205,0.878,0.0,0.097,6.4,0.921,1,1],["ACCT-0335","Lumquor 335","Enterprise",-0.065,0.649,0.0,0.111,8.8,0.692,0,1],["ACCT-0336","Tortaro 336","Enterprise",0.062,0.967,0.0,0.107,7.2,0.838,0,1],["ACCT-0337","Fenzeth 337","Enterprise",-0.035,0.794,3.0,0.048,8.7,0.892,1,1],["ACCT-0338","Quinvex 338","Mid-Market",0.115,0.736,2.0,0.195,9.9,0.917,1,1],["ACCT-0339","Quinsela 339","SMB",0.198,0.785,4.0,0.121,7.9,0.819,1,1],["ACCT-0340","Fensela 340","SMB",0.159,0.886,0.0,0.501,7.9,0.856,0,0],["ACCT-0341","Yevquor 341","SMB",-0.041,0.817,1.0,0.251,8.6,0.943,1,1],["ACCT-0342","Quinsela 342","Mid-Market",0.166,0.714,2.0,0.059,7.0,0.81,1,1],["ACCT-0343","Lumvex 343","Enterprise",0.117,0.752,1.0,0.058,8.1,0.872,0,1],["ACCT-0344","Pelsela 344","SMB",-0.328,0.683,1.0,0.066,7.4,0.748,0,0],["ACCT-0345","Velvex 345","Mid-Market",-0.13,0.227,2.0,0.072,7.1,0.595,0,0],["ACCT-0346","Cavrion 346","Mid-Market",0.303,0.858,1.0,0.319,5.9,0.949,1,1],["ACCT-0347","Torvani 347","SMB",0.171,0.954,2.0,0.091,9.8,0.927,1,1],["ACCT-0348","Lumlune 348","SMB",0.368,0.899,0.0,0.086,10.0,0.929,1,1],["ACCT-0349","Bryzeth 349","SMB",-0.038,0.807,1.0,0.064,7.6,0.882,1,1],["ACCT-0350","Lumvex 350","Mid-Market",0.086,0.648,4.0,0.074,9.6,0.959,1,1],["ACCT-0351","Lumsela 351","SMB",0.218,0.803,1.0,0.482,8.8,0.637,1,0],["ACCT-0352","Yevbant 352","SMB",-0.021,0.535,1.0,0.372,9.3,0.696,1,1],["ACCT-0353","Kelquor 353","Mid-Market",0.06,0.535,1.0,0.136,7.2,0.774,0,1],["ACCT-0354","Ixtaro 354","Mid-Market",0.014,0.581,2.0,0.064,7.7,0.641,1,0],["ACCT-0355","Velsela 355","Mid-Market",0.203,0.91,1.0,0.144,6.6,0.966,1,1],["ACCT-0356","Ixlune 356","SMB",0.089,0.857,4.0,0.097,8.2,0.892,1,1],["ACCT-0357","Ixquor 357","Mid-Market",-0.159,0.735,1.0,0.104,6.1,0.618,0,0],["ACCT-0358","Ixquor 358","SMB",0.233,0.744,0.0,0.277,9.2,0.684,0,1],["ACCT-0359","Quinmora 359","SMB",0.118,0.336,1.0,0.246,1.9,0.797,1,1],["ACCT-0360","Ixrion 360","Mid-Market",0.083,0.682,4.0,0.104,6.3,0.444,1,1],["ACCT-0361","Cavzeth 361","SMB",-0.159,0.435,1.0,0.175,9.0,0.913,0,0],["ACCT-0362","Pellune 362","SMB",0.253,0.578,0.0,0.085,9.0,0.932,1,1],["ACCT-0363","Draquor 363","SMB",-0.09,0.379,3.0,0.195,8.5,0.67,0,1],["ACCT-0364","Zarrion 364","SMB",0.041,0.92,1.0,0.092,5.6,0.977,1,1],["ACCT-0365","Kelrion 365","SMB",-0.121,0.567,3.0,0.091,8.4,0.407,1,1],["ACCT-0366","Zarsela 366","Mid-Market",0.207,0.877,5.0,0.099,9.5,0.907,1,1],["ACCT-0367","Quindris 367","Mid-Market",0.093,0.774,2.0,0.496,7.6,0.676,0,1],["ACCT-0368","Zarzeth 368","SMB",0.041,0.606,3.0,0.229,6.5,0.419,0,1],["ACCT-0369","Mirdova 369","SMB",-0.207,0.26,2.0,0.367,4.6,0.502,0,0],["ACCT-0370","Cavlune 370","SMB",-0.193,0.859,4.0,0.271,6.8,0.536,0,1],["ACCT-0371","Mirmora 371","Mid-Market",-0.246,0.115,3.0,0.314,10.0,0.21,1,0],["ACCT-0372","Pelvani 372","Enterprise",-0.125,0.428,5.0,0.342,4.6,0.725,1,1],["ACCT-0373","Sorsela 373","Mid-Market",-0.12,0.725,1.0,0.207,4.8,0.794,1,1],["ACCT-0374","Fenlune 374","Mid-Market",0.027,0.517,3.0,0.385,8.6,0.289,0,0],["ACCT-0375","Pelrion 375","SMB",0.089,0.881,3.0,0.068,4.4,0.845,0,0],["ACCT-0376","Drarion 376","SMB",0.076,0.855,4.0,0.258,10.0,0.831,0,1],["ACCT-0377","Ixvex 377","Mid-Market",0.164,0.489,1.0,0.191,9.4,0.856,0,0],["ACCT-0378","Quinmora 378","SMB",-0.39,0.3,2.0,0.548,7.1,0.59,0,1],["ACCT-0379","Pelvex 379","SMB",0.173,0.679,1.0,0.196,8.1,0.623,1,1],["ACCT-0380","Ixvex 380","Enterprise",0.123,0.866,2.0,0.3,5.6,0.8,1,1],["ACCT-0381","Cavdova 381","Mid-Market",0.208,0.951,0.0,0.094,8.2,0.91,0,1],["ACCT-0382","Velbant 382","SMB",0.112,0.875,1.0,0.148,9.3,0.838,1,1],["ACCT-0383","Zarquor 383","Enterprise",-0.041,0.725,1.0,0.112,4.8,0.578,0,0],["ACCT-0384","Mirtaro 384","SMB",-0.184,0.566,7.0,0.248,7.5,0.594,1,1],["ACCT-0385","Ostvani 385","Enterprise",0.128,0.921,2.0,0.132,4.9,0.914,1,1],["ACCT-0386","Fenquor 386","Mid-Market",-0.018,0.733,1.0,0.187,8.5,0.815,1,0],["ACCT-0387","Yevbant 387","Mid-Market",-0.022,0.603,0.0,0.091,7.6,0.873,0,1],["ACCT-0388","Sorvex 388","Mid-Market",0.227,0.731,1.0,0.071,4.5,0.78,0,1],["ACCT-0389","Bryzeth 389","SMB",-0.209,0.726,3.0,0.177,10.0,0.808,1,1],["ACCT-0390","Lumtaro 390","SMB",0.04,0.634,2.0,0.146,5.8,0.864,0,1],["ACCT-0391","Lumquor 391","SMB",0.028,0.658,0.0,0.122,7.3,0.789,0,0],["ACCT-0392","Pelzeth 392","SMB",0.039,0.586,1.0,0.143,7.4,0.612,1,0],["ACCT-0393","Ixtaro 393","Mid-Market",-0.217,0.582,6.0,0.292,7.0,0.43,1,1],["ACCT-0394","Sorvex 394","SMB",0.321,0.967,0.0,0.034,9.1,0.957,1,1],["ACCT-0395","Ixlune 395","SMB",-0.22,0.615,5.0,0.291,4.3,0.731,0,1],["ACCT-0396","Yevquor 396","Enterprise",0.142,0.783,0.0,0.326,4.0,0.824,1,1],["ACCT-0397","Brybant 397","SMB",0.126,0.74,4.0,0.553,8.5,0.884,0,1],["ACCT-0398","Pelmora 398","Mid-Market",-0.012,0.707,2.0,0.203,6.3,0.631,1,1],["ACCT-0399","Cavmora 399","SMB",0.205,0.754,3.0,0.175,5.1,0.799,1,1],["ACCT-0400","Lumzeth 400","Mid-Market",0.283,0.921,2.0,0.212,8.8,0.828,0,1],["ACCT-0401","Sordova 401","Mid-Market",0.265,0.856,1.0,0.19,6.3,0.93,1,1],["ACCT-0402","Lumbant 402","Mid-Market",0.305,0.872,0.0,0.054,9.9,0.869,0,1],["ACCT-0403","Sorlune 403","SMB",0.242,0.746,3.0,0.207,8.1,0.764,1,1],["ACCT-0404","Mirbant 404","SMB",0.037,0.844,2.0,0.062,6.8,0.715,0,1],["ACCT-0405","Zarvani 405","Mid-Market",-0.013,0.772,0.0,0.121,4.1,0.832,0,1],["ACCT-0406","Sorvex 406","Mid-Market",-0.007,0.696,2.0,0.263,6.5,0.962,1,1],["ACCT-0407","Velvex 407","Mid-Market",-0.135,0.536,6.0,0.25,6.6,0.748,0,0],["ACCT-0408","Ixdova 408","SMB",0.034,0.647,2.0,0.115,9.7,0.445,0,1],["ACCT-0409","Quinsela 409","SMB",-0.048,0.682,0.0,0.184,6.4,0.562,1,1],["ACCT-0410","Ixbant 410","Mid-Market",-0.225,0.414,3.0,0.209,6.4,0.42,1,1],["ACCT-0411","Kelzeth 411","Enterprise",-0.049,0.755,3.0,0.376,8.1,0.633,0,1],["ACCT-0412","Kelmora 412","SMB",-0.097,0.543,1.0,0.292,7.5,0.563,1,1],["ACCT-0413","Tormora 413","SMB",-0.029,0.628,2.0,0.21,10.0,0.626,0,1],["ACCT-0414","Ostvani 414","SMB",0.209,0.71,4.0,0.038,6.4,0.787,1,1],["ACCT-0415","Ixlune 415","SMB",0.085,0.903,0.0,0.237,3.4,0.669,1,1],["ACCT-0416","Torzeth 416","SMB",0.107,0.918,1.0,0.118,9.5,0.93,1,1],["ACCT-0417","Velrion 417","Mid-Market",0.11,0.833,3.0,0.159,8.2,0.87,0,1],["ACCT-0418","Bryvani 418","Mid-Market",0.317,0.83,1.0,0.19,9.6,0.873,0,1],["ACCT-0419","Cavdris 419","Mid-Market",-0.102,0.66,1.0,0.055,7.8,0.532,1,1],["ACCT-0420","Drasela 420","SMB",-0.036,0.512,4.0,0.399,9.8,0.301,0,0],["ACCT-0421","Veldova 421","Mid-Market",-0.106,0.789,0.0,0.151,9.4,0.82,0,1],["ACCT-0422","Yevmora 422","Mid-Market",-0.021,0.893,3.0,0.181,6.0,0.92,1,1],["ACCT-0423","Fenlune 423","SMB",0.155,0.635,6.0,0.186,8.7,0.929,1,1],["ACCT-0424","Quinquor 424","Enterprise",0.141,0.814,6.0,0.207,7.5,0.886,0,1],["ACCT-0425","Sorzeth 425","SMB",-0.079,0.371,1.0,0.569,8.4,0.658,0,0],["ACCT-0426","Cavzeth 426","SMB",-0.187,0.376,1.0,0.224,6.5,0.698,0,1],["ACCT-0427","Fenlune 427","SMB",0.212,0.889,1.0,0.244,7.0,0.807,1,1],["ACCT-0428","Sorrion 428","Mid-Market",0.05,0.783,2.0,0.054,10.0,0.725,1,1],["ACCT-0429","Sorrion 429","Mid-Market",-0.07,0.713,0.0,0.033,8.3,0.911,1,1],["ACCT-0430","Cavmora 430","Mid-Market",0.11,0.532,3.0,0.22,7.3,0.846,1,1],["ACCT-0431","Bryvani 431","SMB",-0.059,0.771,2.0,0.579,7.4,0.743,0,1],["ACCT-0432","Pelsela 432","SMB",-0.098,0.351,4.0,0.497,10.0,0.73,1,1],["ACCT-0433","Dradova 433","Mid-Market",0.059,0.777,0.0,0.172,9.6,0.77,1,1],["ACCT-0434","Quindris 434","Mid-Market",-0.033,0.612,4.0,0.225,4.8,0.179,0,1],["ACCT-0435","Sorbant 435","Enterprise",0.081,0.719,2.0,0.178,7.9,0.774,1,1],["ACCT-0436","Zarlune 436","SMB",0.049,0.723,1.0,0.066,7.9,0.97,1,1],["ACCT-0437","Vellune 437","SMB",-0.039,0.492,3.0,0.257,6.1,0.661,0,1],["ACCT-0438","Sordova 438","Enterprise",0.142,0.827,0.0,0.044,3.0,0.958,1,1],["ACCT-0439","Fendris 439","SMB",-0.097,0.29,3.0,0.416,9.7,0.641,0,1],["ACCT-0440","Mirzeth 440","SMB",0.264,0.843,1.0,0.272,10.0,0.963,0,1],["ACCT-0441","Mirlune 441","Mid-Market",0.092,0.514,3.0,0.16,6.2,0.845,1,0],["ACCT-0442","Dralune 442","Mid-Market",0.083,0.819,2.0,0.223,7.8,0.541,1,0],["ACCT-0443","Ixquor 443","SMB",0.267,0.793,1.0,0.118,7.7,0.952,0,1],["ACCT-0444","Quindris 444","SMB",0.07,0.587,5.0,0.084,6.1,0.617,0,1],["ACCT-0445","Veltaro 445","Enterprise",-0.062,0.535,7.0,0.436,8.8,0.642,1,0],["ACCT-0446","Zarbant 446","SMB",0.031,0.837,0.0,0.144,7.6,0.929,0,1],["ACCT-0447","Velsela 447","SMB",0.003,0.898,0.0,0.147,7.6,0.82,1,1],["ACCT-0448","Velmora 448","SMB",0.155,0.845,1.0,0.088,5.7,0.669,1,1],["ACCT-0449","Keldova 449","Enterprise",-0.168,0.75,0.0,0.211,7.2,0.851,1,1],["ACCT-0450","Zarsela 450","SMB",0.058,0.513,4.0,0.324,7.9,0.909,1,1],["ACCT-0451","Fensela 451","SMB",-0.172,0.727,6.0,0.221,7.8,0.594,1,0],["ACCT-0452","Quinvex 452","Mid-Market",0.148,0.695,3.0,0.31,7.9,0.91,1,1],["ACCT-0453","Yevdova 453","SMB",0.16,0.741,4.0,0.074,10.0,0.961,1,1],["ACCT-0454","Dramora 454","Mid-Market",0.139,0.92,1.0,0.242,5.8,0.884,1,0],["ACCT-0455","Sorsela 455","SMB",0.033,0.832,3.0,0.092,7.5,0.861,1,1],["ACCT-0456","Kellune 456","SMB",0.148,0.52,6.0,0.084,9.3,0.741,0,1],["ACCT-0457","Pelzeth 457","SMB",0.163,0.766,0.0,0.081,7.6,0.849,1,1],["ACCT-0458","Cavdova 458","SMB",-0.102,0.494,3.0,0.169,7.4,0.877,0,1],["ACCT-0459","Zarsela 459","SMB",-0.046,0.543,5.0,0.099,7.6,0.671,0,0],["ACCT-0460","Zartaro 460","Mid-Market",-0.037,0.654,2.0,0.082,10.0,0.723,1,1],["ACCT-0461","Pelvex 461","SMB",0.036,0.852,2.0,0.139,9.3,0.963,1,1],["ACCT-0462","Brysela 462","SMB",0.053,0.799,3.0,0.294,9.7,0.734,1,1],["ACCT-0463","Velzeth 463","SMB",0.052,0.673,2.0,0.327,7.1,0.911,0,0],["ACCT-0464","Cavvani 464","Mid-Market",0.134,0.896,1.0,0.35,3.8,0.973,1,1],["ACCT-0465","Ixbant 465","Enterprise",0.019,0.657,0.0,0.053,5.1,0.736,0,1],["ACCT-0466","Brydova 466","Enterprise",0.13,0.712,5.0,0.116,4.4,0.598,0,1],["ACCT-0467","Sortaro 467","Mid-Market",0.243,0.93,1.0,0.072,7.6,0.968,0,1],["ACCT-0468","Torsela 468","SMB",0.193,0.871,0.0,0.029,8.7,0.959,0,1],["ACCT-0469","Mirsela 469","SMB",0.315,0.97,1.0,0.041,9.0,0.68,1,1],["ACCT-0470","Mirrion 470","Enterprise",0.027,0.832,1.0,0.065,9.4,0.931,1,1],["ACCT-0471","Velbant 471","Mid-Market",-0.047,0.889,0.0,0.08,9.1,0.84,0,1],["ACCT-0472","Ixsela 472","Mid-Market",-0.102,0.713,2.0,0.118,4.4,0.653,1,1],["ACCT-0473","Kelmora 473","Mid-Market",-0.139,0.838,4.0,0.193,3.2,0.778,0,1],["ACCT-0474","Quindova 474","Mid-Market",0.107,0.836,1.0,0.092,6.4,0.915,1,1],["ACCT-0475","Ostzeth 475","Mid-Market",0.226,0.749,0.0,0.164,10.0,0.829,0,1],["ACCT-0476","Brydris 476","Mid-Market",-0.123,0.84,1.0,0.538,6.5,0.217,0,1],["ACCT-0477","Yevmora 477","Mid-Market",0.163,0.741,4.0,0.085,6.3,0.771,1,1],["ACCT-0478","Velzeth 478","SMB",0.18,0.954,1.0,0.017,9.0,0.956,0,1],["ACCT-0479","Brymora 479","Mid-Market",0.127,0.955,4.0,0.075,6.9,0.948,1,1],["ACCT-0480","Lumsela 480","SMB",0.023,0.617,1.0,0.125,10.0,0.899,0,0],["ACCT-0481","Dravex 481","SMB",0.083,0.333,1.0,0.138,8.1,0.87,1,1],["ACCT-0482","Zarsela 482","SMB",0.055,0.777,1.0,0.098,6.6,0.39,0,1],["ACCT-0483","Brybant 483","Mid-Market",-0.253,0.728,2.0,0.181,6.0,0.848,0,1],["ACCT-0484","Lumrion 484","SMB",-0.006,0.429,3.0,0.074,10.0,0.601,0,1],["ACCT-0485","Mirquor 485","Mid-Market",-0.135,0.496,1.0,0.348,7.5,0.732,0,1],["ACCT-0486","Cavquor 486","Mid-Market",0.065,0.835,2.0,0.089,2.9,0.819,1,1],["ACCT-0487","Ixmora 487","SMB",0.125,0.745,3.0,0.28,8.8,0.908,1,1],["ACCT-0488","Quinrion 488","Mid-Market",-0.117,0.65,4.0,0.393,9.8,0.837,0,0],["ACCT-0489","Fensela 489","Enterprise",0.118,0.704,0.0,0.192,5.7,0.927,1,1],["ACCT-0490","Quinquor 490","Mid-Market",0.154,0.668,1.0,0.105,6.0,0.958,0,1],["ACCT-0491","Ostzeth 491","SMB",-0.273,0.314,1.0,0.427,6.0,0.534,0,0],["ACCT-0492","Velvani 492","SMB",0.012,0.586,2.0,0.277,6.2,0.312,1,1],["ACCT-0493","Fenzeth 493","SMB",-0.215,0.655,3.0,0.112,7.1,0.624,0,1],["ACCT-0494","Velzeth 494","Mid-Market",0.299,0.98,1.0,0.046,8.2,0.927,1,1],["ACCT-0495","Brydova 495","SMB",0.137,0.825,1.0,0.128,4.1,0.921,0,1],["ACCT-0496","Lumdova 496","SMB",-0.086,0.747,0.0,0.534,7.0,0.571,1,1],["ACCT-0497","Velmora 497","SMB",0.034,0.878,0.0,0.213,8.4,0.949,1,1],["ACCT-0498","Ostvani 498","SMB",0.012,0.824,0.0,0.238,6.8,0.809,1,1],["ACCT-0499","Dradris 499","Mid-Market",0.31,0.763,1.0,0.028,10.0,0.953,1,1],["ACCT-0500","Cavquor 500","SMB",-0.112,0.727,2.0,0.149,8.2,0.61,0,1]]}</script>
+<script>
+"use strict";
+// --- core:start (pure scoring + backtest; also run by tests/test_demo.py under Node)
+const LAB = globalThis.__LAB__ || JSON.parse(document.getElementById("lab-data").textContent);
+const SIG = LAB.signals;
+const ACCOUNTS = LAB.accounts.map(r => {
+  const o = { id: r[0], name: r[1], segment: r[2], renewed: r[r.length - 1] };
+  SIG.forEach((s, i) => { o[s.key] = r[3 + i]; });
+  return o;
+});
+const state = { weights: {}, green_min: 70, yellow_min: 50, preset: "default" };
+const pct = x => (100 * x).toFixed(1) + "%";
+
+function normalize(s, v) {
+  let x = (v - s.lo) / (s.hi - s.lo);
+  x = Math.max(0, Math.min(1, x));
+  return s.higher_is_better ? x : 1 - x;
+}
+function scoreAll() {
+  const total = SIG.reduce((a, s) => a + state.weights[s.key], 0) || 1;
+  return ACCOUNTS.map(a => {
+    const contrib = {}, maxp = {};
+    let score = 0;
+    SIG.forEach(s => {
+      const share = state.weights[s.key] / total;
+      maxp[s.key] = 100 * share;
+      contrib[s.key] = 100 * share * normalize(s, a[s.key]);
+      score += contrib[s.key];
+    });
+    const band = score >= state.green_min ? "Green" : score >= state.yellow_min ? "Yellow" : "Red";
+    return { a, score, band, contrib, maxp };
+  });
+}
+// Same rank-sum AUC as healthlab/backtest.py: churners should score LOWER.
+function auc(scored) {
+  const items = scored.map(s => ({ risk: -s.score, pos: 1 - s.a.renewed })).sort((x, y) => x.risk - y.risk);
+  const ranks = new Array(items.length);
+  for (let i = 0; i < items.length;) {
+    let j = i;
+    while (j + 1 < items.length && items[j + 1].risk === items[i].risk) j++;
+    for (let k = i; k <= j; k++) ranks[k] = (i + j) / 2 + 1;
+    i = j + 1;
+  }
+  let nPos = 0, rankSum = 0;
+  items.forEach((it, i) => { if (it.pos) { nPos++; rankSum += ranks[i]; } });
+  const nNeg = items.length - nPos;
+  return (rankSum - nPos * (nPos + 1) / 2) / (nPos * nNeg);
+}
+function backtest(scored) {
+  const n = scored.length, topN = Math.min(50, n);
+  const base = scored.filter(s => !s.a.renewed).length / n;
+  const ordered = scored.slice().sort((x, y) => x.score - y.score || (x.a.id < y.a.id ? -1 : 1));
+  const prec = ordered.slice(0, topN).filter(s => !s.a.renewed).length / topN;
+  const bands = ["Green", "Yellow", "Red"].map(b => {
+    const m = scored.filter(s => s.band === b);
+    return { band: b, n: m.length, churned: m.filter(s => !s.a.renewed).length };
+  });
+  const calib = [];
+  for (let b = 0; b < 10; b++) {
+    const chunk = ordered.slice(Math.floor(b * n / 10), Math.floor((b + 1) * n / 10));
+    if (!chunk.length) continue;
+    calib.push({ lo: chunk[0].score, hi: chunk[chunk.length - 1].score, n: chunk.length,
+                 rate: chunk.filter(s => !s.a.renewed).length / chunk.length });
+  }
+  return { base, auc: auc(scored), prec, lift: base ? prec / base : 0, bands, calib, ordered };
+}
+// --- core:end
+
+const BAND_COLOR = { Green: "var(--band-green)", Yellow: "var(--band-yellow)", Red: "var(--band-red)" };
+const tip = document.getElementById("tip");
+function hoverTip(el, text) {
+  el.addEventListener("mousemove", e => { tip.textContent = text; tip.style.display = "block";
+    tip.style.left = (e.clientX + 12) + "px"; tip.style.top = (e.clientY + 12) + "px"; });
+  el.addEventListener("mouseleave", () => { tip.style.display = "none"; });
+}
+function swatch(band) { return `<span class="swatch" style="background:${BAND_COLOR[band]}" aria-hidden="true"></span>`; }
+function barRow(label, frac, color, valueText, tipText) {
+  const row = document.createElement("div"); row.className = "bar-row";
+  row.innerHTML = `<span>${label}</span>
+    <div class="bar-track"><div class="bar" style="width:${Math.max(0, Math.min(1, frac)) * 100}%;background:${color}"></div></div>
+    <span class="num">${valueText}</span>`;
+  hoverTip(row, tipText);
+  return row;
+}
+let selectedId = null;
+function refresh() {
+  const scored = scoreAll();
+  const r = backtest(scored);
+  const ref = LAB.reference.default;
+  const delta = (v, refv, digits, asPct) => {
+    if (state.preset === "default") return "default weights";
+    const d = v - refv, sign = d >= 0 ? "+" : "−";
+    return `${sign}${asPct ? (Math.abs(d) * 100).toFixed(1) + " pts" : Math.abs(d).toFixed(digits)} vs default`;
+  };
+  document.getElementById("t-auc").textContent = r.auc.toFixed(3);
+  document.getElementById("d-auc").textContent = delta(r.auc, ref.auc, 3);
+  document.getElementById("t-prec").textContent = pct(r.prec);
+  document.getElementById("d-prec").textContent = delta(r.prec, ref.precision_at_n, 1, true);
+  document.getElementById("t-lift").textContent = r.lift.toFixed(2) + "×";
+  document.getElementById("d-lift").textContent = delta(r.lift, ref.lift_at_n, 2);
+  const red = r.bands[2];
+  document.getElementById("t-red").textContent = red.n ? pct(red.churned / red.n) : "n/a";
+  document.getElementById("d-red").textContent = `${red.n} accounts in Red`;
+  document.body.dataset.auc = r.auc.toFixed(6);
+
+  const maxRate = Math.max(0.5, ...r.bands.map(b => b.n ? b.churned / b.n : 0));
+  const bandsEl = document.getElementById("bands"); bandsEl.replaceChildren();
+  r.bands.forEach(b => {
+    const rate = b.n ? b.churned / b.n : 0;
+    bandsEl.appendChild(barRow(swatch(b.band) + b.band, rate / maxRate, BAND_COLOR[b.band], `${pct(rate)} of ${b.n}`,
+      `${b.band}: ${b.churned} of ${b.n} accounts churned (${pct(rate)})`));
+  });
+  document.getElementById("base-note").textContent =
+    `Base churn rate across all accounts: ${pct(r.base)}. Red should sit well above it, Green well below.`;
+
+  const calEl = document.getElementById("calib"); calEl.replaceChildren();
+  const maxCal = Math.max(0.5, ...r.calib.map(c => c.rate));
+  r.calib.forEach(c => calEl.appendChild(barRow(`${c.lo.toFixed(0)}–${c.hi.toFixed(0)}`, c.rate / maxCal,
+    "var(--accent-2)", pct(c.rate), `Scores ${c.lo.toFixed(1)}–${c.hi.toFixed(1)}: ${pct(c.rate)} churned (${c.n} accounts)`)));
+
+  const riskEl = document.getElementById("risk"); riskEl.replaceChildren();
+  const top = r.ordered.slice(0, 12);
+  if (!selectedId || !top.some(s => s.a.id === selectedId)) selectedId = top[0].a.id;
+  top.forEach(s => {
+    const tr = document.createElement("tr");
+    if (s.a.id === selectedId) tr.className = "sel";
+    tr.tabIndex = 0;
+    tr.innerHTML = `<td>${s.a.name}</td><td>${s.a.segment}</td><td class="r">${s.score.toFixed(1)}</td>
+      <td>${swatch(s.band)}${s.band}</td><td>${s.a.renewed ? "Renewed" : "Churned"}</td>`;
+    const pick = () => { selectedId = s.a.id; refresh(); };
+    tr.addEventListener("click", pick);
+    tr.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });
+    riskEl.appendChild(tr);
+  });
+  const sel = scored.find(s => s.a.id === selectedId);
+  const ex = document.getElementById("explain");
+  const rows = SIG.slice().sort((x, y) => (sel.contrib[x.key] - sel.maxp[x.key]) - (sel.contrib[y.key] - sel.maxp[y.key]));
+  ex.innerHTML = `<p style="margin:0 0 0.6rem"><strong>${sel.a.name}</strong> · ${sel.a.segment} · score
+    <strong>${sel.score.toFixed(1)}</strong> (${sel.band}) · ${sel.a.renewed ? "renewed" : "churned"}</p>` +
+    rows.map(s => {
+      const got = sel.contrib[s.key], best = sel.maxp[s.key];
+      const fmt = s.key === "exec_sponsor" ? (sel.a[s.key] ? "yes" : "no") : sel.a[s.key];
+      return `<div class="row" title="${s.label}: value ${fmt}, ${got.toFixed(1)} of ${best.toFixed(1)} points">
+        <span>${s.label} <span class="num">(${fmt})</span></span>
+        <div class="track"><div class="fill" style="width:${best ? got / best * 100 : 0}%"></div></div>
+        <span class="num">${got.toFixed(1)} / ${best.toFixed(1)}</span></div>`;
+    }).join("") + `<p class="note">Points earned out of the points each signal can add, biggest gaps first.</p>`;
+}
+
+const slidersEl = document.getElementById("sliders");
+SIG.forEach(s => {
+  const d = document.createElement("div"); d.className = "ctrl";
+  d.innerHTML = `<label for="w-${s.key}">${s.label} <output id="o-w-${s.key}"></output></label>
+    <input id="w-${s.key}" type="range" min="0" max="50" step="1">`;
+  slidersEl.appendChild(d);
+  d.querySelector("input").addEventListener("input", e => {
+    state.weights[s.key] = Number(e.target.value); state.preset = "custom"; sync(); });
+});
+["green_min", "yellow_min"].forEach(k => document.getElementById(k).addEventListener("input", e => {
+  state[k] = Number(e.target.value);
+  if (state.yellow_min >= state.green_min) {
+    if (k === "green_min") state.yellow_min = state.green_min - 1; else state.green_min = state.yellow_min + 1;
+  }
+  state.preset = "custom"; sync();
+}));
+function applyPreset(name) {
+  const p = LAB.presets[name] || LAB.presets.default;
+  state.weights = Object.assign({}, p.weights);
+  state.green_min = p.green_min; state.yellow_min = p.yellow_min; state.preset = name;
+  sync();
+}
+function sync() {
+  SIG.forEach(s => {
+    document.getElementById("w-" + s.key).value = state.weights[s.key];
+    document.getElementById("o-w-" + s.key).textContent = state.weights[s.key];
+  });
+  ["green_min", "yellow_min"].forEach(k => {
+    document.getElementById(k).value = state[k];
+    document.getElementById("o-" + k).textContent = state[k];
+  });
+  document.querySelectorAll("[data-preset]").forEach(b =>
+    b.setAttribute("aria-pressed", String(b.dataset.preset === state.preset)));
+  refresh();
+}
+document.querySelectorAll("[data-preset]").forEach(b => b.addEventListener("click", () => applyPreset(b.dataset.preset)));
+document.getElementById("n-accounts").textContent = ACCOUNTS.length;
+document.getElementById("seed").textContent = LAB.seed;
+
+// Light/dark: follows the system until the visitor picks one; the choice is remembered (as on the portfolio site).
+// The URL hash can also force it (#theme=dark), which the screenshot script uses.
+(function theme() {
+  const root = document.documentElement, btn = document.getElementById("theme-toggle");
+  let saved = null;
+  try { saved = localStorage.getItem("theme"); } catch (e) { /* storage blocked */ }
+  const forced = /theme=(light|dark)/.exec(location.hash);
+  if (forced) saved = forced[1];
+  if (saved === "light" || saved === "dark") root.setAttribute("data-theme", saved);
+  const current = () => root.getAttribute("data-theme") ||
+    (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  const label = () => { btn.textContent = current() === "dark" ? "Light mode" : "Dark mode"; };
+  btn.addEventListener("click", () => {
+    const next = current() === "dark" ? "light" : "dark";
+    root.setAttribute("data-theme", next);
+    try { localStorage.setItem("theme", next); } catch (e) { /* not saved */ }
+    label();
+  });
+  label();
+})();
+const m = /preset=(\w+)/.exec(location.hash);
+applyPreset(m && LAB.presets[m[1]] ? m[1] : "default");
+</script>
+</body>
+</html>
