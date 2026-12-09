@@ -67,10 +67,9 @@ scoring math, AUC against a brute-force pairwise definition, the CLI end to end,
 that the committed demo page is up to date, that the browser JavaScript produces the
 same AUC and bands as the Python (when Node is installed), and the privacy scanner
 itself. A GitHub Actions workflow runs the checks on Ubuntu, Windows and macOS with
-Python 3.11 and 3.12. Ubuntu and Windows use GitHub-hosted runners. macOS runs on a
-self-hosted runner (Python from uv) in the organization copy of this repo and on GitHub's
-hosted macOS runner everywhere else; pull requests from forks never reach the self-hosted
-runner.
+Python 3.11 and 3.12. In the organization working repo the jobs run on self-hosted
+runners (Python from uv); in this public copy they run on GitHub-hosted runners. Pull
+requests from forks never reach a self-hosted runner.
 
 ## What it shows about the method
 

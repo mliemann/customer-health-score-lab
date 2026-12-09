@@ -10,61 +10,73 @@ permissions:
   contents: read
 
 jobs:
-  # GitHub-hosted Linux and Windows. Planned self-hosted labels for later, once live:
-  # 4070-linux and 4070-windows (use the same fork guard as the macOS job below).
-  hosted:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        python: ["3.11", "3.12"]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-          persist-credentials: false
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-      - run: python -m pip install pytest ruff
-      - run: python scripts/check.py
-      - run: python tools/privacy_scan.py --history
-
-  # macOS runner is picked by owner: the self-hosted mini-macos runner is registered to the
-  # public-builds-lab org, so the org copy runs there; any other copy (the release copy
-  # under the owner's account, private or public) uses GitHub's hosted macOS runner.
-  # Fork pull requests never run here: what a branch carries runs with the runner's rights.
-  macos:
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ${{ github.repository_owner == 'public-builds-lab' && fromJSON('["self-hosted","macOS","ARM64","mini-macos"]') || 'macos-latest' }}
-    timeout-minutes: 60
+  # Runner is picked by repo owner. In the organisation working repo every job runs on the
+  # organisation's self-hosted runners (labels ci-linux, ci-windows, ci-macos). Any other
+  # copy, such as the public release copy, uses GitHub-hosted runners.
+  # Fork pull requests never run on a self-hosted runner: what a branch carries runs with
+  # the runner's rights.
+  check:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    if: >-
+      github.repository_owner != 'public-builds-lab' ||
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ${{ github.repository_owner == 'public-builds-lab' && fromJSON(matrix.self_hosted) || matrix.hosted }}
+    timeout-minutes: 60 # a self-hosted runner may wait until its machine is free
     permissions:
       contents: read
     strategy:
       fail-fast: false
       matrix:
+        os: [linux, windows, macos]
         python: ["3.11", "3.12"]
+        include:
+          - os: linux
+            hosted: ubuntu-latest
+            self_hosted: '["self-hosted","Linux","ci-linux"]'
+          - os: windows
+            hosted: windows-latest
+            self_hosted: '["self-hosted","Windows","ci-windows"]'
+          - os: macos
+            hosted: macos-latest
+            self_hosted: '["self-hosted","macOS","ARM64","ci-macos"]'
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 0 # full history for the privacy scan
           persist-credentials: false
-      # GitHub's own macOS runners: setup-python as usual.
+      # GitHub-hosted runners: setup-python as usual.
       - if: runner.environment == 'github-hosted'
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - if: runner.environment == 'github-hosted'
-        run: python -m pip install pytest ruff
-      # mini-macos: setup-python needs sudo there, so use uv's standalone Pythons (no sudo).
+      # Self-hosted runners: the runner user has no admin rights, which setup-python needs on
+      # some systems. uv's standalone Pythons install in the runner's own folders instead.
       - if: runner.environment == 'self-hosted'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-      - if: runner.environment == 'self-hosted'
+        with:
+          enable-cache: false
+      - if: runner.environment == 'self-hosted' && runner.os != 'Windows'
+        name: Python ${{ matrix.python }} from uv (venv in the workspace)
+        shell: bash
+        env:
+          UV_PYTHON_PREFERENCE: only-managed
         run: |
-          uv python install "${{ matrix.python }}" && uv venv --python "${{ matrix.python }}"
-          uv pip install --python .venv pytest ruff
+          uv python install "${{ matrix.python }}"
+          uv venv --seed --python "${{ matrix.python }}" .venv
           echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - if: runner.environment == 'self-hosted' && runner.os == 'Windows'
+        name: Python ${{ matrix.python }} from uv (venv in the workspace)
+        shell: powershell
+        env:
+          UV_PYTHON_PREFERENCE: only-managed
+        run: |
+          uv python install "${{ matrix.python }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          uv venv --seed --python "${{ matrix.python }}" .venv
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [IO.File]::AppendAllText($env:GITHUB_PATH, "$PWD\.venv\Scripts`n")
       - run: python --version
+      - run: python -m pip install pytest ruff
       - run: python scripts/check.py
       - run: python tools/privacy_scan.py --history

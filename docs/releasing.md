@@ -4,12 +4,13 @@ Two repositories, one history:
 
 | Repository | Role |
 |---|---|
-| Working repo (organisation, private) | All work: branches, pull requests, reviews, the self-hosted macOS runner. `main` here is the source of truth. |
+| Working repo (organisation, private) | All work: branches, pull requests, reviews, CI on self-hosted runners. `main` here is the source of truth. |
 | `github.com/mliemann/customer-health-score-lab` | The release copy readers see. It only ever receives fast-forwards of the working repo's `main`. Nobody commits to it directly. |
 
-The same `.github/workflows/check.yml` runs in both. The macOS job uses the organisation's
-self-hosted runner only when the repository owner is that organisation; anywhere else it runs on
-GitHub-hosted `macos-latest`. Linux and Windows always run on GitHub-hosted runners.
+The same `.github/workflows/check.yml` runs in both. Its jobs use the organisation's
+self-hosted runners (labels `ci-linux`, `ci-windows`, `ci-macos`) only when the repository owner
+is that organisation; anywhere else they run on GitHub-hosted `ubuntu-latest`, `windows-latest`
+and `macos-latest`.
 
 ## Publishing
 
@@ -42,7 +43,7 @@ failed (the reason is printed), `2` usage error.
 
 ## After publishing
 
-- Check that CI on the release copy's `main` is green on all jobs (macOS there runs on `macos-latest`).
+- Check that CI on the release copy's `main` is green on all jobs (it runs on GitHub-hosted runners there).
 - The owner reviews the README on the release copy. Changing its visibility is the owner's step.
 
 ## Live demo on GitHub Pages
