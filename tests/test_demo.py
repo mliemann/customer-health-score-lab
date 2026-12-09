@@ -75,11 +75,22 @@ def test_intro_is_present_and_says_synthetic():
 
 
 def test_intro_claim_holds_for_naive_preset():
-    """The intro promises AUC and lift drop and the Red band shrinks under NAIVE."""
+    """The intro says: under NAIVE, AUC drops and the Red band catches fewer churners."""
     accounts = generate_accounts()
     default = backtest(accounts, load_config())
     naive = backtest(accounts, load_config(NAIVE_WEIGHTS_PATH))
+    churners = sum(1 - a.renewed for a in accounts)
     assert naive.auc < default.auc
-    assert naive.lift_at_n < default.lift_at_n
-    red = {r.config_name: r.bands[2].accounts for r in (default, naive)}
-    assert red["naive"] < red["default"] / 3
+    assert naive.bands[2].churned < default.bands[2].churned
+
+    intro = re.sub(r"\s+", " ", build_demo_html())
+    assert "{{" not in intro, "an intro placeholder was left unfilled"
+    m = re.search(
+        r'catch <span id="i-naive-red">(\d+)</span> of the <span id="i-churners">(\d+)</span> '
+        r'churners instead of <span id="i-default-red">(\d+)</span>',
+        intro,
+    )
+    assert m, "intro numbers missing"
+    shown = tuple(int(x) for x in m.groups())
+    assert shown == (naive.bands[2].churned, churners, default.bands[2].churned)
+    assert shown == (12, 99, 54)  # seed 42: the numbers in the agreed wording

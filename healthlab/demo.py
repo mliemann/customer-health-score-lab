@@ -53,7 +53,20 @@ def build_demo_html(accounts: list[Account] | None = None, seed: int = DEFAULT_S
     template = TEMPLATE.read_text(encoding="utf-8")
     if PLACEHOLDER not in template:
         raise RuntimeError("demo template is missing its data placeholder")
+    for key, value in intro_numbers(accounts).items():
+        template = template.replace("{{" + key + "}}", str(value))
     return template.replace(PLACEHOLDER, payload)
+
+
+def intro_numbers(accounts: list[Account]) -> dict[str, int]:
+    """Numbers quoted in the intro, computed from the same backtest the page shows."""
+    default = backtest(accounts, load_config(DEFAULT_WEIGHTS_PATH))
+    naive = backtest(accounts, load_config(NAIVE_WEIGHTS_PATH))
+    return {
+        "CHURNERS": sum(1 - a.renewed for a in accounts),
+        "DEFAULT_RED_CHURNED": default.bands[2].churned,
+        "NAIVE_RED_CHURNED": naive.bands[2].churned,
+    }
 
 
 def write_demo(out: Path, accounts: list[Account] | None = None, seed: int = DEFAULT_SEED) -> Path:

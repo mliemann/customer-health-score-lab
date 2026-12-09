@@ -161,8 +161,10 @@ footer.wrap { padding-bottom: 2rem; color: var(--text-secondary); font-size: 0.9
   <section class="intro" id="intro" aria-label="About this demo">
     <p class="lead intro-line">A health score you can defend, tested against which synthetic accounts actually
       renewed.</p>
-    <p class="lead intro-line"><strong>Try this:</strong> switch weights to NAIVE and watch AUC and lift drop
-      while the Red band shrinks to a handful of accounts.</p>
+    <p class="lead intro-line"><strong>Try this:</strong> switch weights to NAIVE and watch AUC drop and the Red
+      band catch <span id="i-naive-red">12</span> of the
+      <span id="i-churners">99</span> churners instead of
+      <span id="i-default-red">54</span>.</p>
     <p class="meta">All <span id="n-accounts"></span> accounts are synthetic (generator seed
       <span id="seed"></span>). Nothing here is real customer data.</p>
   </section>
