@@ -31,12 +31,13 @@ jobs:
       - run: python scripts/check.py
       - run: python tools/privacy_scan.py --history
 
-  # macOS: the self-hosted mini-macos runner while the repo is private (its runner group
-  # serves private repos only), GitHub's hosted macOS runner once the repo is public.
+  # macOS runner is picked by owner: the self-hosted mini-macos runner is registered to the
+  # public-builds-lab org, so the org copy runs there; any other copy (the release copy
+  # under the owner's account, private or public) uses GitHub's hosted macOS runner.
   # Fork pull requests never run here: what a branch carries runs with the runner's rights.
   macos:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ${{ github.event.repository.private && fromJSON('["self-hosted","macOS","ARM64","mini-macos"]') || 'macos-latest' }}
+    runs-on: ${{ github.repository_owner == 'public-builds-lab' && fromJSON('["self-hosted","macOS","ARM64","mini-macos"]') || 'macos-latest' }}
     timeout-minutes: 60
     permissions:
       contents: read
