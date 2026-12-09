@@ -34,11 +34,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 ALLOW_FILE = Path(__file__).resolve().parent / "privacy_allow.txt"
+IDENTITIES_NAME = Path("tools") / "privacy_identities.txt"
 
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}")
 ALLOWED_EMAIL_DOMAINS = ("example.com", "example.org", "example.net", "users.noreply.github.com")
 ALLOWED_EMAILS = {"noreply@anthropic.com", "noreply@github.com"}
-NOREPLY_RE = re.compile(r"\d+\+[A-Za-z0-9-]+@users\.noreply\.github\.com")
+WEB_FLOW = ("GitHub", "noreply@github.com")  # committer of merges made with GitHub's buttons
 
 IPV4_RE = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
 LAN_PREFIX_RE = re.compile(r"(?<![\d.])(?:192\.168|172\.(?:1[6-9]|2\d|3[01]))\.\d{1,3}(?![\d])")
@@ -228,14 +229,26 @@ def iter_history(cwd: Path) -> Iterator[tuple[str, str]]:
             text = decode_text(bytes(git("cat-file", "blob", sha, cwd=cwd, binary=True)))
             if text is not None:
                 yield f"{seen[sha]}@{sha[:8]}", text
-    log = str(git("log", "--all", "--format=%H%x00%ae%x00%ce%x00%B%x01", cwd=cwd))
+    log = str(git("log", "--all", "--format=%H%x00%an%x00%ae%x00%cn%x00%ce%x00%B%x01", cwd=cwd))
     for entry in log.split("\x01"):
         entry = entry.strip("\n")
         if not entry:
             continue
-        sha, author_email, committer_email, body = entry.split("\x00", 3)
-        yield f"commit {sha[:8]} identity", f"{author_email}\n{committer_email}"
+        sha, an, ae, cn, ce, body = entry.split("\x00", 5)
+        yield f"commit {sha[:8]} author", f"{an}\x00{ae}"
+        yield f"commit {sha[:8]} committer", f"{cn}\x00{ce}"
         yield f"commit {sha[:8]} message", body
+
+
+def check_identity(scanner: Scanner, where: str, name: str, email: str,
+                   allowed: set[str]) -> list[Finding]:
+    """Author/committer fields: only the listed no-reply addresses (or GitHub's web-flow
+    committer) may appear. Next to an allowed address the name is exempt, because
+    GitHub's merge and revert buttons write the account's display name there."""
+    if email.lower() in allowed or (name, email.lower()) == WEB_FLOW:
+        return []
+    found = [Finding(where, 0, "identity email not allowed", mask(email))]
+    return found + scanner.scan_text(name, where)
 
 
 # --------------------------------------------------------------------------- main
@@ -257,9 +270,15 @@ def run(argv: list[str] | None = None) -> int:
         print("privacy scan: no personal-terms list found. Set PRIVACY_TERMS_FILE to a file "
               "outside the repo (one term per line).", file=sys.stderr)
         return 1
-    scanner = Scanner(terms=terms, allow=load_lines(ALLOW_FILE))
-
     repo = args.repo.resolve()
+    identities_file = repo / IDENTITIES_NAME
+    if not identities_file.is_file():
+        identities_file = ROOT / IDENTITIES_NAME
+    allowed = {e.lower() for e in load_lines(identities_file)}
+    # The exact allowed addresses may also appear in text (this list, docs); the handle
+    # on its own is still caught.
+    scanner = Scanner(terms=terms, allow=[*load_lines(ALLOW_FILE), *allowed])
+
     if args.staged:
         source, label = iter_staged(repo), "staged changes"
     elif args.history:
@@ -271,11 +290,10 @@ def run(argv: list[str] | None = None) -> int:
     count = 0
     for where, text in source:
         count += 1
-        if where.endswith(" identity"):
-            # A GitHub no-reply address is the required, public author identity; it
-            # carries the account handle by design, so only other addresses are scanned.
-            kept = [line for line in text.splitlines() if not NOREPLY_RE.fullmatch(line)]
-            text = "\n".join(kept)
+        if where.endswith((" author", " committer")):
+            name, _, email = text.partition("\x00")
+            findings.extend(check_identity(scanner, where, name, email, allowed))
+            continue
         findings.extend(scanner.scan_text(text, where))
 
     terms_note = f"{len(scanner.terms)} personal terms" if scanner.terms else "NO personal terms"

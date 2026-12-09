@@ -69,23 +69,53 @@ def test_allowlist_blanks_public_strings_before_term_check():
     assert [f.kind for f in s.scan_text(term + " wrote this", "r.md")] == ["personal term"]
 
 
-def _git(repo, *args):
-    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+def _git(repo, *args, env=None):
+    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, env=env)
+
+
+# Planted identity values, built at run time so this file stays clean.
+HANDLE = "pl" + "umtree"
+OWNER_EMAIL = "9+" + HANDLE + AT + "users" + DOT + "noreply" + DOT + "github" + DOT + "com"
+DISPLAY_NAME = "Rowan" + " " + "Q" + "uill"
 
 
 @pytest.fixture
 def repo(tmp_path):
     _git(tmp_path, "init", "-q")
-    _git(tmp_path, "config", "user.name", "Test")
-    _git(tmp_path, "config", "user.email", "1+test" + AT + "users.noreply.github.com")
+    _git(tmp_path, "config", "user.name", HANDLE)
+    _git(tmp_path, "config", "user.email", OWNER_EMAIL)
     _git(tmp_path, "config", "commit.gpgsign", "false")
+    (tmp_path / "tools").mkdir()
+    (tmp_path / "tools" / "privacy_identities.txt").write_text(OWNER_EMAIL + "\n")
     return tmp_path
 
 
-def test_staged_mode_catches_planted_email(repo, monkeypatch, tmp_path_factory):
-    terms = tmp_path_factory.mktemp("t") / "terms.txt"
-    terms.write_text("placeholder-term\n")
-    monkeypatch.setenv("PRIVACY_TERMS_FILE", str(terms))
+@pytest.fixture
+def terms(monkeypatch, tmp_path_factory):
+    path = tmp_path_factory.mktemp("t") / "terms.txt"
+    path.write_text(HANDLE + "\n" + DISPLAY_NAME + "\n")
+    monkeypatch.setenv("PRIVACY_TERMS_FILE", str(path))
+    return path
+
+
+def _commit(repo, filename="f.txt", text="clean\n", message="add", author=None, committer=None):
+    import os
+
+    env = dict(os.environ)
+    if author:
+        env["GIT_AUTHOR_NAME"], env["GIT_AUTHOR_EMAIL"] = author
+    if committer:
+        env["GIT_COMMITTER_NAME"], env["GIT_COMMITTER_EMAIL"] = committer
+    (repo / filename).write_text(text)
+    _git(repo, "add", filename)
+    _git(repo, "commit", "-q", "-m", message, env=env)
+
+
+def history(repo):
+    return ps.run(["--history", "--repo", str(repo)])
+
+
+def test_staged_mode_catches_planted_email(repo, terms):
     (repo / "ok.txt").write_text("nothing to see\n")
     _git(repo, "add", "ok.txt")
     assert ps.run(["--staged", "--require-terms", "--repo", str(repo)]) == 0
@@ -94,24 +124,11 @@ def test_staged_mode_catches_planted_email(repo, monkeypatch, tmp_path_factory):
     assert ps.run(["--staged", "--require-terms", "--repo", str(repo)]) == 1
 
 
-def test_history_mode_finds_value_removed_later(repo, monkeypatch, tmp_path_factory):
-    monkeypatch.setenv("PRIVACY_TERMS_FILE", str(tmp_path_factory.mktemp("t") / "none.txt"))
-    (repo / "f.txt").write_text("host 192" + DOT + "168" + DOT + "0" + DOT + "9\n")
-    _git(repo, "add", "f.txt")
-    _git(repo, "commit", "-q", "-m", "add")
-    (repo / "f.txt").write_text("clean\n")
-    _git(repo, "commit", "-q", "-am", "remove")
+def test_history_mode_finds_value_removed_later(repo, terms):
+    _commit(repo, text="host 192" + DOT + "168" + DOT + "0" + DOT + "9\n")
+    _commit(repo, text="clean\n", message="remove")
     assert ps.run(["--repo", str(repo)]) == 0  # working tree is clean now
-    assert ps.run(["--history", "--repo", str(repo)]) == 1  # but history is not
-
-
-def test_history_mode_checks_author_email(repo, monkeypatch, tmp_path_factory):
-    monkeypatch.setenv("PRIVACY_TERMS_FILE", str(tmp_path_factory.mktemp("t") / "none.txt"))
-    _git(repo, "config", "user.email", "real" + AT + "person-mail" + DOT + "com")
-    (repo / "f.txt").write_text("clean\n")
-    _git(repo, "add", "f.txt")
-    _git(repo, "commit", "-q", "-m", "add")
-    assert ps.run(["--history", "--repo", str(repo)]) == 1
+    assert history(repo) == 1  # but history is not
 
 
 def test_require_terms_fails_without_list(repo, monkeypatch, tmp_path_factory):
@@ -119,17 +136,58 @@ def test_require_terms_fails_without_list(repo, monkeypatch, tmp_path_factory):
     assert ps.run(["--require-terms", "--repo", str(repo)]) == 1
 
 
-def test_history_allows_noreply_identity_even_with_handle_term(repo, monkeypatch, tmp_path_factory):
-    handle = "pl" + "umtree"
-    terms = tmp_path_factory.mktemp("t") / "terms.txt"
-    terms.write_text(handle + "\n")
-    monkeypatch.setenv("PRIVACY_TERMS_FILE", str(terms))
-    _git(repo, "config", "user.email", "9+" + handle + AT + "users.noreply.github.com")
-    (repo / "f.txt").write_text("clean\n")
-    _git(repo, "add", "f.txt")
-    _git(repo, "commit", "-q", "-m", "add")
-    assert ps.run(["--history", "--repo", str(repo)]) == 0
-    (repo / "g.txt").write_text("by " + handle + "\n")  # the handle in content is still caught
-    _git(repo, "add", "g.txt")
-    _git(repo, "commit", "-q", "-m", "more")
-    assert ps.run(["--history", "--repo", str(repo)]) == 1
+# (a) display name next to the exact no-reply address passes, as author and as committer
+def test_display_name_with_owner_noreply_passes_as_author(repo, terms):
+    _commit(repo, author=(DISPLAY_NAME, OWNER_EMAIL))
+    assert history(repo) == 0
+
+
+def test_display_name_with_owner_noreply_passes_as_committer(repo, terms):
+    _commit(repo, committer=(DISPLAY_NAME, OWNER_EMAIL))
+    assert history(repo) == 0
+
+
+def test_github_web_flow_committer_passes(repo, terms):
+    _commit(repo, committer=("GitHub", "noreply" + AT + "github" + DOT + "com"))
+    assert history(repo) == 0
+
+
+# (b) display name with any other address fails
+@pytest.mark.parametrize("field", ["author", "committer"])
+def test_display_name_with_other_email_fails(repo, terms, field):
+    other = (DISPLAY_NAME, "rowan" + AT + "mail-host" + DOT + "com")
+    _commit(repo, **{field: other})
+    assert history(repo) == 1
+
+
+# (c) near-miss no-reply addresses fail
+@pytest.mark.parametrize(
+    "email",
+    [
+        "8+" + HANDLE + AT + "users.noreply.github.com",  # different id
+        "9+" + HANDLE + "x" + AT + "users.noreply.github.com",  # different handle
+        "9+" + HANDLE + AT + "users.noreply.github.com.evil",  # extra chars
+        "x9+" + HANDLE + AT + "users.noreply.github.com",  # extra chars in front
+    ],
+)
+def test_near_miss_noreply_fails(repo, terms, email):
+    _commit(repo, author=(HANDLE, email))
+    assert history(repo) == 1
+
+
+# (d) the display name or handle anywhere else is still caught
+def test_display_name_in_commit_message_fails(repo, terms):
+    _commit(repo, message="notes from " + DISPLAY_NAME)
+    assert history(repo) == 1
+
+
+def test_display_name_in_file_fails(repo, terms):
+    _commit(repo, text="written by " + DISPLAY_NAME + "\n")
+    assert history(repo) == 1
+
+
+def test_handle_in_file_fails_but_exact_address_passes(repo, terms):
+    _commit(repo, text="contact " + OWNER_EMAIL + "\n")
+    assert history(repo) == 0
+    _commit(repo, filename="g.txt", text="by " + HANDLE + "\n")
+    assert history(repo) == 1

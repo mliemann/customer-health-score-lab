@@ -1,0 +1,3 @@
+# Exact author/committer emails allowed in commit metadata (GitHub no-reply only).
+# The account name next to one of these is exempt; anywhere else it is still caught.
+77688451+mliemann@users.noreply.github.com
