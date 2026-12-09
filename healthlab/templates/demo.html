@@ -54,6 +54,9 @@ header.wrap { padding-top: 1.5rem; }
 .kicker { margin: 0 0 0.35rem; font-family: var(--font-display); font-size: 0.85rem; font-weight: 600;
           letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-2); }
 .lead { color: var(--text-secondary); max-width: 52rem; margin: 0 0 1rem; }
+.intro .intro-line { font-size: 1.15rem; margin: 0 0 0.35rem; }
+.intro .intro-line strong { color: var(--text); font-weight: 600; }
+.meta { color: var(--text-secondary); font-size: 0.85rem; margin: 0.6rem 0 0; }
 .rule { display: block; height: var(--w); background: var(--ornament); margin: 0.75rem 0 1.5rem; }
 main.wrap { display: grid; grid-template-columns: 21rem minmax(0, 1fr); gap: 1.25rem; padding-bottom: 2rem; }
 @media (max-width: 960px) { main.wrap { grid-template-columns: minmax(0, 1fr); } }
@@ -155,9 +158,14 @@ footer.wrap { padding-bottom: 2rem; color: var(--text-secondary); font-size: 0.9
     <button type="button" class="theme-toggle" id="theme-toggle">Dark mode</button>
   </div>
   <h1>Customer Health Score Lab</h1>
-  <p class="lead">Adjust the weights, then check the backtest: does the score actually rank the accounts that
-    churned below the ones that renewed? All <span id="n-accounts"></span> accounts are synthetic
-    (generator seed <span id="seed"></span>). Nothing here is real customer data.</p>
+  <section class="intro" id="intro" aria-label="About this demo">
+    <p class="lead intro-line">A health score you can defend, tested against which synthetic accounts actually
+      renewed.</p>
+    <p class="lead intro-line"><strong>Try this:</strong> switch weights to NAIVE and watch AUC and lift drop
+      while the Red band shrinks to a handful of accounts.</p>
+    <p class="meta">All <span id="n-accounts"></span> accounts are synthetic (generator seed
+      <span id="seed"></span>). Nothing here is real customer data.</p>
+  </section>
   <span class="rule" aria-hidden="true"></span>
 </header>
 <main class="wrap">

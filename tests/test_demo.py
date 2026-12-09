@@ -62,3 +62,24 @@ def test_browser_math_matches_python(tmp_path, preset, weights_path):
     assert js["auc"] == pytest.approx(py.auc, abs=1e-9)
     assert js["prec"] == pytest.approx(py.precision_at_n)
     assert js["bands"] == [b.accounts for b in py.bands]
+
+
+def test_intro_is_present_and_says_synthetic():
+    html = build_demo_html()
+    m = re.search(r'<section class="intro" id="intro".*?</section>', html, re.S)
+    assert m, "intro section missing"
+    intro = re.sub(r"\s+", " ", m.group(0))
+    assert "synthetic" in intro.lower()
+    assert "Try this:" in intro and "NAIVE" in intro
+    assert 'data-preset="naive">Naive<' in html  # the button the intro points at
+
+
+def test_intro_claim_holds_for_naive_preset():
+    """The intro promises AUC and lift drop and the Red band shrinks under NAIVE."""
+    accounts = generate_accounts()
+    default = backtest(accounts, load_config())
+    naive = backtest(accounts, load_config(NAIVE_WEIGHTS_PATH))
+    assert naive.auc < default.auc
+    assert naive.lift_at_n < default.lift_at_n
+    red = {r.config_name: r.bands[2].accounts for r in (default, naive)}
+    assert red["naive"] < red["default"] / 3
