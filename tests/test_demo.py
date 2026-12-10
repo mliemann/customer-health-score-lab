@@ -71,7 +71,7 @@ def test_intro_is_present_and_says_synthetic():
     intro = re.sub(r"\s+", " ", m.group(0))
     assert "synthetic" in intro.lower()
     assert "Try this:" in intro and "NAIVE" in intro
-    assert 'data-preset="naive">Naive<' in html  # the button the intro points at
+    assert re.search(r'data-preset="naive"[^>]*>Naive<', html)  # the button the intro points at
 
 
 def test_intro_claim_holds_for_naive_preset():
@@ -87,10 +87,32 @@ def test_intro_claim_holds_for_naive_preset():
     assert "{{" not in intro, "an intro placeholder was left unfilled"
     m = re.search(
         r'catch <span id="i-naive-red">(\d+)</span> of the <span id="i-churners">(\d+)</span> '
-        r'churners instead of <span id="i-default-red">(\d+)</span>',
+        r'churners \(accounts that did not renew\) instead of '
+        r'<span id="i-default-red">(\d+)</span>',
         intro,
     )
     assert m, "intro numbers missing"
     shown = tuple(int(x) for x in m.groups())
     assert shown == (naive.bands[2].churned, churners, default.bands[2].churned)
     assert shown == (12, 99, 54)  # seed 42: the numbers in the agreed wording
+
+
+def test_plain_english_sections_and_glossary():
+    html = build_demo_html()
+    text = re.sub(r"\s+", " ", html)
+    headings = (
+        "What you're looking at", "Why it matters", "What it solves", "What the numbers mean"
+    )
+    for heading in headings:
+        assert f">{heading}</h2>" in text, heading
+    assert "Shows the method, not real company or customer figures" in text
+
+    accounts = generate_accounts()
+    default = backtest(accounts, load_config())
+    m = re.search(r"Of the (\d+) lowest scores here, (\d+) did not renew: ([\d.]+) times", text)
+    assert m, "plain-English result missing"
+    assert int(m.group(1)) == default.top_n
+    assert int(m.group(2)) / default.top_n == pytest.approx(default.precision_at_n)
+    assert m.group(3) == f"{default.lift_at_n:.2f}"
+    cfg = load_config()
+    assert f"Green is {cfg.green_min:g} or more, Yellow is {cfg.yellow_min:g} up to" in text

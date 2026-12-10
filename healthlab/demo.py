@@ -58,14 +58,21 @@ def build_demo_html(accounts: list[Account] | None = None, seed: int = DEFAULT_S
     return template.replace(PLACEHOLDER, payload)
 
 
-def intro_numbers(accounts: list[Account]) -> dict[str, int]:
-    """Numbers quoted in the intro, computed from the same backtest the page shows."""
-    default = backtest(accounts, load_config(DEFAULT_WEIGHTS_PATH))
+def intro_numbers(accounts: list[Account]) -> dict[str, int | str]:
+    """Numbers quoted in the intro and glossary, from the same backtest the page shows."""
+    cfg = load_config(DEFAULT_WEIGHTS_PATH)
+    default = backtest(accounts, cfg)
     naive = backtest(accounts, load_config(NAIVE_WEIGHTS_PATH))
     return {
+        "ACCOUNTS": len(accounts),
         "CHURNERS": sum(1 - a.renewed for a in accounts),
         "DEFAULT_RED_CHURNED": default.bands[2].churned,
         "NAIVE_RED_CHURNED": naive.bands[2].churned,
+        "LOWEST_N": default.top_n,
+        "LOWEST_N_CHURNED": round(default.precision_at_n * default.top_n),
+        "LIFT": f"{default.lift_at_n:.2f}",
+        "GREEN_MIN": f"{cfg.green_min:g}",
+        "YELLOW_MIN": f"{cfg.yellow_min:g}",
     }
 
 

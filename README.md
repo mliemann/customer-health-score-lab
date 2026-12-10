@@ -1,22 +1,30 @@
 # Customer Health Score Lab
 
-A small, testable lab for building a customer health score you can actually defend:
-explicit weights, a per-account explanation of every score, and a backtest against
-renewal outcomes before anyone acts on it. Runs on **synthetic data only**.
+Which accounts will churn, and why? This lab builds a customer health score you can defend:
+explicit weights, a reason for every score, and a check against who actually renewed.
+It uses made-up (synthetic) data only. Shows the method, not real company or customer figures.
+
+**What you're looking at.** 500 made-up customer accounts, each scored from 0 to 100 and put
+in a Green, Yellow or Red band, with the points each signal added. An interactive page lets you
+change the weights and cut-offs and see the results update.
+
+**Why it matters.** Health scores are everywhere in customer success, and they are often
+opaque: weights picked in a workshop, a color nobody can explain, and no check that Red
+accounts actually leave more often than Green ones. A score never tested against renewals is
+an opinion with a traffic light on it.
+
+**What it solves.** It tests the score against renewals before anyone acts on it. Key result:
+of the 50 lowest-scored accounts, 24 did not renew (48%), 2.42 times the average rate of 19.8%. Red accounts
+left at 43.5%, Green at 7.8%.
 
 **Live demo:** <https://mliemann.github.io/customer-health-score-lab/> (goes live once the
 public copy of this repo is published; until then, open `docs/index.html` locally).
 
 ![Demo with default weights](docs/screenshots/demo-default.png)
 
-## The problem
-
-Health scores are everywhere in customer success, and they are often opaque:
-weights picked in a workshop, a single color nobody can explain, and no check that
-"Red" accounts actually churn more than "Green" ones. A score that is never
-validated against renewals is an opinion with a traffic light on it.
-
 ## What it does
+
+In short: the lab makes up accounts, scores them, then checks the scores against who renewed.
 
 | Step | Module | What you get |
 |---|---|---|
@@ -51,6 +59,8 @@ On Windows use `py` instead of `python` if `python` is not on your PATH; on macO
 Linux you may need `python3`.
 
 ### Development and checks
+
+For developers: how to set up and run the tests and checks.
 
 ```bash
 python -m venv .venv

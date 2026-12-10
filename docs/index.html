@@ -57,6 +57,15 @@ header.wrap { padding-top: 1.5rem; }
 .intro .intro-line { font-size: 1.15rem; margin: 0 0 0.35rem; }
 .intro .intro-line strong { color: var(--text); font-weight: 600; }
 .meta { color: var(--text-secondary); font-size: 0.85rem; margin: 0.6rem 0 0; }
+.plain { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); margin: 1rem 0 0; }
+.plain h2 { font-size: 0.85rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-2); margin: 0 0 0.35rem; }
+.plain p { margin: 0; color: var(--text-secondary); max-width: 34rem; }
+.term { font-size: 0.75em; font-weight: 400; letter-spacing: 0.04em; text-transform: none; color: var(--text-secondary); }
+abbr[title], [title].hint { text-decoration: underline dotted; text-underline-offset: 0.2em; cursor: help; }
+.glossary { display: grid; grid-template-columns: minmax(0, 11rem) minmax(0, 1fr); gap: 0.45rem 1rem; margin: 0; font-size: 0.9rem; }
+.glossary dt { font-family: var(--font-display); font-weight: 600; color: var(--text); }
+.glossary dd { margin: 0; color: var(--text-secondary); }
+@media (max-width: 560px) { .glossary { grid-template-columns: minmax(0, 1fr); } .glossary dd { margin-bottom: 0.4rem; } }
 .rule { display: block; height: var(--w); background: var(--ornament); margin: 0.75rem 0 1.5rem; }
 main.wrap { display: grid; grid-template-columns: 21rem minmax(0, 1fr); gap: 1.25rem; padding-bottom: 2rem; }
 @media (max-width: 960px) { main.wrap { grid-template-columns: minmax(0, 1fr); } }
@@ -161,63 +170,104 @@ footer.wrap { padding-bottom: 2rem; color: var(--text-secondary); font-size: 0.9
   <section class="intro" id="intro" aria-label="About this demo">
     <p class="lead intro-line">A health score you can defend, tested against which synthetic accounts actually
       renewed.</p>
-    <p class="lead intro-line"><strong>Try this:</strong> switch weights to NAIVE and watch AUC drop and the Red
-      band catch <span id="i-naive-red">12</span> of the
-      <span id="i-churners">99</span> churners instead of
+    <p class="lead intro-line"><strong>Try this:</strong> switch the weights to NAIVE and watch the ranking
+      accuracy (<abbr title="AUC: how often an account that left scored lower than one that stayed">AUC</abbr>) drop
+      and the Red band catch <span id="i-naive-red">12</span> of the
+      <span id="i-churners">99</span> churners (accounts that did not renew) instead of
       <span id="i-default-red">54</span>.</p>
-    <p class="meta">All <span id="n-accounts"></span> accounts are synthetic (generator seed
-      <span id="seed"></span>). Nothing here is real customer data.</p>
+    <p class="meta">All <span id="n-accounts"></span> accounts are synthetic (made up by a generator, seed
+      <span id="seed"></span>). Shows the method, not real company or customer figures.</p>
+  </section>
+  <section class="plain" id="plain" aria-label="In plain English">
+    <div>
+      <h2>What you're looking at</h2>
+      <p>500 made-up customer accounts, each with a health score from 0 to 100 and a band: Green,
+        Yellow or Red. You can see the reasons behind every score. The page then checks the scores against
+        which accounts actually renewed.</p>
+    </div>
+    <div>
+      <h2>Why it matters</h2>
+      <p>Many health scores are never checked against renewals. If Red accounts do not leave more often than
+        Green ones, the color is just an opinion. A score you can explain and test is one a team can act on.</p>
+    </div>
+    <div>
+      <h2>What it solves</h2>
+      <p>It shows which accounts are likely to leave, and why. Of the 50 lowest scores here,
+        24 did not renew: 2.42 times the average rate. Each one lists what pulled its
+        score down.</p>
+    </div>
   </section>
   <span class="rule" aria-hidden="true"></span>
 </header>
 <main class="wrap">
   <section class="frame" aria-labelledby="w-h">
-    <div class="section-title"><span class="numeral" aria-hidden="true">I</span><h2 id="w-h">Weights</h2><span class="rule" aria-hidden="true"></span></div>
+    <div class="section-title"><span class="numeral" aria-hidden="true">I</span><h2 id="w-h">Weights <span class="term">how much each signal counts</span></h2><span class="rule" aria-hidden="true"></span></div>
+    <p class="note" style="margin:0 0 0.75rem">Each slider sets how much one signal counts toward the 0 to 100
+      score. Pick a ready-made set to start.</p>
     <div class="pills" role="group" aria-label="Weight presets">
-      <button type="button" class="pill" data-preset="default">Default</button>
-      <button type="button" class="pill" data-preset="naive">Naive</button>
-      <button type="button" class="pill" data-preset="equal">Equal</button>
+      <button type="button" class="pill" data-preset="default" title="Behavior-led: usage, seat use, onboarding and an engaged executive sponsor count most">Default</button>
+      <button type="button" class="pill" data-preset="naive" title="Survey-led: survey score and ticket volume count most. Shown for comparison">Naive</button>
+      <button type="button" class="pill" data-preset="equal" title="Every signal counts the same">Equal</button>
     </div>
     <div id="sliders"></div>
     <hr class="hr">
+    <p class="note" style="margin:0 0 0.75rem"><span class="hint" title="Thresholds">Cut-offs</span> between the
+      bands. Scores below Yellow's cut-off are Red.</p>
     <div class="ctrl"><label for="green_min">Green at or above <output id="o-green_min"></output></label>
       <input id="green_min" type="range" min="1" max="100" step="1"></div>
     <div class="ctrl"><label for="yellow_min">Yellow at or above <output id="o-yellow_min"></output></label>
       <input id="yellow_min" type="range" min="0" max="99" step="1"></div>
-    <p class="note">Weights are relative: each signal's share of 100 points is its weight divided by the
-      sum. Thresholds are a human decision: review them against the band churn rates before use.</p>
+    <p class="note">Weights are relative: a signal's share of the 100 points is its weight divided by the total
+      of all weights. Where to draw the cut-offs is a human decision: check them against each band's churn
+      rate before using them.</p>
   </section>
   <div class="stack">
     <section class="tiles" aria-label="Backtest headline metrics">
-      <div class="frame"><p class="stat-k">AUC</p><p class="stat-v" id="t-auc"></p><p class="stat-d" id="d-auc"></p></div>
-      <div class="frame"><p class="stat-k">Churned, lowest 50</p><p class="stat-v" id="t-prec"></p><p class="stat-d" id="d-prec"></p></div>
-      <div class="frame"><p class="stat-k">Lift, lowest 50</p><p class="stat-v" id="t-lift"></p><p class="stat-d" id="d-lift"></p></div>
-      <div class="frame"><p class="stat-k">Red-band churn</p><p class="stat-v" id="t-red"></p><p class="stat-d" id="d-red"></p></div>
+      <div class="frame" title="Pick one account that left and one that stayed: how often the one that left scored lower. 0.5 is a coin flip, 1.0 is perfect."><p class="stat-k">Ranking accuracy <span class="term">AUC</span></p><p class="stat-v" id="t-auc"></p><p class="stat-d" id="d-auc"></p></div>
+      <div class="frame" title="Share of the 50 lowest-scored accounts that did not renew"><p class="stat-k">Left, of the 50 lowest</p><p class="stat-v" id="t-prec"></p><p class="stat-d" id="d-prec"></p></div>
+      <div class="frame" title="How many times more often the 50 lowest-scored accounts left than the average account"><p class="stat-k">Times average churn <span class="term">lift, lowest 50</span></p><p class="stat-v" id="t-lift"></p><p class="stat-d" id="d-lift"></p></div>
+      <div class="frame" title="Share of Red accounts that did not renew"><p class="stat-k">Left, in the Red band</p><p class="stat-v" id="t-red"></p><p class="stat-d" id="d-red"></p></div>
     </section>
     <div class="cols">
       <section class="frame" aria-labelledby="b-h">
         <div class="section-title"><span class="numeral" aria-hidden="true">II</span><h2 id="b-h">Churn by band</h2><span class="rule" aria-hidden="true"></span></div>
+        <p class="note" style="margin:0 0 0.75rem">Share of accounts in each band that did not renew.</p>
         <div class="bars" id="bands"></div>
         <p class="note" id="base-note"></p>
       </section>
       <section class="frame" aria-labelledby="c-h">
-        <div class="section-title"><span class="numeral" aria-hidden="true">III</span><h2 id="c-h">Calibration</h2><span class="rule" aria-hidden="true"></span></div>
+        <div class="section-title"><span class="numeral" aria-hidden="true">III</span><h2 id="c-h">Churn by score range <span class="term">calibration</span></h2><span class="rule" aria-hidden="true"></span></div>
         <div class="bars" id="calib"></div>
-        <p class="note">Churn rate by score decile, lowest scores first. A trustworthy score shows churn falling as scores rise.</p>
+        <p class="note">Accounts split into ten equal groups by score (deciles), lowest scores first. In a score you
+          can trust, churn falls as the score goes up.</p>
       </section>
     </div>
     <div class="cols">
       <section class="frame" aria-labelledby="r-h">
-        <div class="section-title"><span class="numeral" aria-hidden="true">IV</span><h2 id="r-h">Lowest 12 scores</h2><span class="rule" aria-hidden="true"></span></div>
-        <table><thead><tr><th>Account</th><th>Segment</th><th class="r">Score</th><th>Band</th><th>Outcome</th></tr></thead>
+        <div class="section-title"><span class="numeral" aria-hidden="true">IV</span><h2 id="r-h">The 12 lowest scores</h2><span class="rule" aria-hidden="true"></span></div>
+        <table><thead><tr><th>Account</th><th title="Customer size: SMB, Mid-Market or Enterprise">Size <span class="term">segment</span></th><th class="r" title="Health score, 0 to 100">Score</th><th>Band</th><th title="What happened at renewal">Renewed?</th></tr></thead>
           <tbody id="risk"></tbody></table>
-        <p class="note">Select a row to see why it scored that way.</p>
+        <p class="note">Select a row to see what made up its score.</p>
       </section>
       <section class="frame explain" aria-labelledby="e-h">
         <div class="section-title"><span class="numeral" aria-hidden="true">V</span><h2 id="e-h">Why this score</h2><span class="rule" aria-hidden="true"></span></div>
         <div id="explain"></div>
       </section>
     </div>
+    <section class="frame" aria-labelledby="g-h">
+      <div class="section-title"><span class="numeral" aria-hidden="true">VI</span><h2 id="g-h">What the numbers mean</h2><span class="rule" aria-hidden="true"></span></div>
+      <dl class="glossary">
+        <dt>Health score</dt><dd>0 to 100. Each signal adds points in proportion to its weight. Higher is healthier.</dd>
+        <dt>Bands</dt><dd>Green is 70 or more, Yellow is 50 up to 70, Red is
+          under 50 (default cut-offs, adjustable in the Weights panel).</dd>
+        <dt>Churn</dt><dd>The account did not renew. The base rate is the share of all accounts that left.</dd>
+        <dt>Ranking accuracy (AUC)</dt><dd>Pick one account that left and one that stayed: how often the one that left
+          scored lower. 0.5 is a coin flip, 1.0 is perfect, around 0.75 is good.</dd>
+        <dt>Lift</dt><dd>How many times more often the lowest-scored accounts left than the average account.</dd>
+        <dt>Churn by band</dt><dd>Red should churn well above the base rate, Green well below.</dd>
+        <dt>Calibration</dt><dd>Churn should fall as the score goes up.</dd>
+      </dl>
+    </section>
   </div>
 </main>
 <footer class="wrap">A method demo: explicit weights, explainable contributions, backtest before trust, human review of
@@ -337,7 +387,7 @@ function refresh() {
       `${b.band}: ${b.churned} of ${b.n} accounts churned (${pct(rate)})`));
   });
   document.getElementById("base-note").textContent =
-    `Base churn rate across all accounts: ${pct(r.base)}. Red should sit well above it, Green well below.`;
+    `Average churn across all accounts (base rate): ${pct(r.base)}. Red should sit well above it, Green well below.`;
 
   const calEl = document.getElementById("calib"); calEl.replaceChildren();
   const maxCal = Math.max(0.5, ...r.calib.map(c => c.rate));
@@ -370,7 +420,7 @@ function refresh() {
         <span>${s.label} <span class="num">(${fmt})</span></span>
         <div class="track"><div class="fill" style="width:${best ? got / best * 100 : 0}%"></div></div>
         <span class="num">${got.toFixed(1)} / ${best.toFixed(1)}</span></div>`;
-    }).join("") + `<p class="note">Points earned out of the points each signal can add, biggest gaps first.</p>`;
+    }).join("") + `<p class="note">Points earned out of the most each signal can add, biggest shortfall first.</p>`;
 }
 
 const slidersEl = document.getElementById("sliders");
